@@ -4,7 +4,8 @@ const {
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
-    SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder
+    SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
+    MessageFlags // <-- IMPORTANTE: Flag para os Componentes v2
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
@@ -14,7 +15,7 @@ const discordTranscripts = require('discord-html-transcripts');
 const config = {
     canalBan: "1566206192823312404",
     categoriaVendas: "1568308808424489112",
-    categoriaSuporte: "1568308808424489112", // Se tiveres uma categoria diferente para suporte, troca aqui
+    categoriaSuporte: "1568308808424489112", // Se tiveres uma categoria só para suporte, troca aqui
     canalContadorVoz: "1568304762653380711",
     canalLogsBan: "1567307867466498164",
     canalLogsSaida: "1578648674685161482",
@@ -52,7 +53,7 @@ const commands = [
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 ].map(cmd => cmd.toJSON());
 
-client.once('ready', async () => {
+client.once('clientReady', async () => {
     console.log(`✅ Bot online como ${client.user.tag}`);
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
@@ -81,7 +82,10 @@ client.on('guildMemberAdd', async member => {
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\``));
-        await canalLog.send({ components: [container] });
+        await canalLog.send({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 });
 
@@ -100,7 +104,10 @@ client.on('guildMemberRemove', async member => {
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\``));
-        await canalLog.send({ components: [container] });
+        await canalLog.send({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 });
 
@@ -129,7 +136,10 @@ client.on('messageCreate', async message => {
                         )
                         .addSeparatorComponents(new SeparatorBuilder())
                         .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${message.author.id}\``));
-                    await logBan.send({ components: [container] });
+                    await logBan.send({ 
+                        components: [container],
+                        flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+                    });
                 }
             }
         } catch (err) { console.log('❌ Erro ao banir:', err); }
@@ -163,7 +173,10 @@ client.on('messageCreate', async message => {
                     )
                     .addSeparatorComponents(new SeparatorBuilder())
                     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${userId}\``));
-                await logBan.send({ components: [container] });
+                await logBan.send({ 
+                    components: [container],
+                    flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+                });
             }
             spamMap.delete(userId);
         } catch (err) { console.log('❌ Erro anti-spam:', err); }
@@ -216,7 +229,10 @@ client.on('interactionCreate', async interaction => {
                 .addSeparatorComponents(new SeparatorBuilder())
                 .addActionRowComponents(rowFechar);
 
-            await canalTicket.send({ components: [container] });
+            await canalTicket.send({ 
+                components: [container],
+                flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+            });
         }
 
         // --- FECHAR TICKET COM TRANSCRIPT ---
@@ -224,14 +240,12 @@ client.on('interactionCreate', async interaction => {
             await interaction.reply('🔒 A gerar transcript e a fechar o ticket em 3 segundos...');
             
             try {
-                // Gera o transcript usando a biblioteca
                 const transcript = await discordTranscripts.createTranscript(interaction.channel, {
                     limit: -1,
                     fileName: `transcript-${interaction.channel.name}.html`,
                     returnType: 'attachment'
                 });
 
-                // Envia para o canal de transcripts
                 const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
                 if (canalTrans) {
                     await canalTrans.send({ 
@@ -240,7 +254,6 @@ client.on('interactionCreate', async interaction => {
                     });
                 }
 
-                // Apaga o canal após 3 segundos
                 setTimeout(() => interaction.channel.delete().catch(() => {}), 3000);
             } catch (err) {
                 console.log('❌ Erro ao gerar transcript:', err);
@@ -273,7 +286,10 @@ client.on('interactionCreate', async interaction => {
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`*Nox Psycho • Boa estadia!*`));
 
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'xp') {
@@ -299,7 +315,10 @@ client.on('interactionCreate', async interaction => {
                     '🟣 **/aprendiz I** 500 XP - Cor diferente no nome.'
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'redes') {
@@ -315,7 +334,10 @@ client.on('interactionCreate', async interaction => {
                     new ButtonBuilder().setLabel('Instagram').setURL('https://www.instagram.com/_.rafaeldu7/').setStyle(ButtonStyle.Link)
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'live') {
@@ -329,7 +351,10 @@ client.on('interactionCreate', async interaction => {
                     new ButtonBuilder().setLabel('Entrar na Live').setURL('https://www.tiktok.com/@noxdu7/live').setStyle(ButtonStyle.Link)
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'video') {
@@ -343,7 +368,10 @@ client.on('interactionCreate', async interaction => {
                     new ButtonBuilder().setLabel('Ver Vídeo no TikTok').setURL('https://www.tiktok.com/@noxdu7').setStyle(ButtonStyle.Link)
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'loja') {
@@ -357,7 +385,10 @@ client.on('interactionCreate', async interaction => {
                     new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji('🛒').setStyle(ButtonStyle.Success)
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 
     if (interaction.commandName === 'painel-ticket') {
@@ -372,12 +403,20 @@ client.on('interactionCreate', async interaction => {
                     new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
                 )
             );
-        await interaction.reply({ components: [container] });
+        await interaction.reply({ 
+            components: [container],
+            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+        });
     }
 });
 
 process.on('unhandledRejection', error => {
     console.error('Unhandled promise rejection:', error);
+});
+
+// Correção do aviso de depreciação do evento ready
+client.once('ready', () => {
+    console.log(`✅ Bot online como ${client.user.tag}`);
 });
 
 client.login(process.env.TOKEN);
