@@ -6,18 +6,18 @@ const {
 } = require('discord.js');
 
 // ==========================================
-// CONFIGURAÇÕES (Substitui os IDs em falta!)
+// CONFIGURAÇÕES
 // ==========================================
 const config = {
-    canalPunicao: "1566206192823312404", // Canal que dá ban automático
-    canalLogsBan: "1578648674685161482", // Canal onde o aviso de ban vai aparecer
-    cargoBan: "1567307867466498164",     // Cargo de ban (opcional)
-    canalContadorVoz: "1567307867466498164", // Canal de voz para contador
-    canalXp: "1567318868353884161",      // Canal de XP
-    cargoMiraFixa: "1574383795384352839",// Cargo Mira Fixa
+    canalPunicao: "1566206192823312404", 
+    canalLogsBan: "1578648674685161482", 
+    canalContadorVoz: "1567307867466498164",
     categoriaVendas: "1567997524759941212", 
-    categoriaSuporte: "1568304444758556782" 
+    categoriaSuporte: "1568308808424489112" 
 };
+
+// Cor Cinza Escuro para as bordas (Efeito "Transparente" no tema escuro)
+const COR_BORDA = 0x2B2D31; 
 
 const client = new Client({
     intents: [
@@ -30,6 +30,7 @@ const client = new Client({
     partials: [Partials.Channel, Partials.Message, Partials.GuildMember]
 });
 
+// Sistema de XP temporário (Em memória)
 const xpDB = new Map();
 
 // ==========================================
@@ -72,9 +73,8 @@ client.on('messageCreate', async message => {
                 await membro.ban({ reason: 'Auto-Ban: Mensagem enviada no canal restrito.' });
                 console.log(`🔨 Banido: ${message.author.tag} (Auto-Ban).`);
 
-                // Cria o Embed de Aviso
                 const embedAviso = new EmbedBuilder()
-                    .setColor(0xFF0000)
+                    .setColor(0xFF0000) // Mantive o Vermelho para avisos de ban (mais urgente)
                     .setTitle('🔨 Auto-Ban Executado')
                     .setDescription(`O utilizador **${message.author.tag}** (\`${message.author.id}\`) foi banido automaticamente.`)
                     .addFields(
@@ -85,19 +85,17 @@ client.on('messageCreate', async message => {
                     .setFooter({ text: 'Sistema de Auto-Moderação', iconURL: client.user.displayAvatarURL() })
                     .setTimestamp();
 
-                // Tenta enviar para o canal de logs, se não existir, manda no canal da punição
                 const canalLogs = message.guild.channels.cache.get(config.canalLogsBan);
                 if (canalLogs && config.canalLogsBan !== "COLOQUE_O_ID_DO_CANAL_DE_LOGS_AQUI") {
                     await canalLogs.send({ embeds: [embedAviso] });
                 } else {
                     await message.channel.send({ embeds: [embedAviso] });
                 }
-
             } else {
                 const embedErro = new EmbedBuilder()
                     .setColor(0xFFA500)
                     .setTitle('⚠️ Falha ao Banir')
-                    .setDescription(`O utilizador ${message.author} enviou mensagem no canal proibido, mas **eu não tenho permissão para o banir** (Cargo superior ao meu).`);
+                    .setDescription(`O utilizador ${message.author} enviou mensagem no canal proibido, mas **eu não tenho permissão para o banir**.`);
                 await message.channel.send({ embeds: [embedErro] });
             }
         } catch (err) { 
@@ -109,7 +107,7 @@ client.on('messageCreate', async message => {
     // --- SISTEMA DE XP ---
     const userId = message.author.id;
     let xpAtual = xpDB.get(userId) || 0;
-    xpAtual += 10;
+    xpAtual += 10; 
     xpDB.set(userId, xpAtual);
 });
 
@@ -119,9 +117,8 @@ client.on('messageCreate', async message => {
 async function atualizarContadorVoz(guild) {
     const canal = guild.channels.cache.get(config.canalContadorVoz);
     if (!canal || config.canalContadorVoz === "COLOQUE_O_ID_DO_CANAL_DE_VOZ_AQUI") return;
-    const totalMembros = guild.memberCount;
     try {
-        await canal.setName(`👥 Membros: ${totalMembros}`);
+        await canal.setName(`👥 Membros: ${guild.memberCount}`);
     } catch (e) { console.log('Erro ao atualizar contador de voz.'); }
 }
 
@@ -163,7 +160,7 @@ client.on('interactionCreate', async interaction => {
             );
             
             const embedTicket = new EmbedBuilder()
-                .setColor(0x2F3136)
+                .setColor(COR_BORDA) // Borda Cinza
                 .setTitle(`Ticket de ${tipo}`)
                 .setDescription(`Olá ${interaction.user}, aguarde que a equipe irá atender você em breve.`);
 
@@ -180,7 +177,7 @@ client.on('interactionCreate', async interaction => {
     // --- COMANDOS SLASH ---
     if (interaction.commandName === 'regras') {
         const embed = new EmbedBuilder()
-            .setColor(0xD4AF37) 
+            .setColor(COR_BORDA) // Borda Cinza
             .setTitle('👑 **REGRAS DO SERVIDOR**')
             .setDescription('*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*\n\u200B') 
             .addFields(
@@ -198,9 +195,35 @@ client.on('interactionCreate', async interaction => {
         await interaction.reply({ embeds: [embed] });
     }
 
+    // --- COMANDO DE XP COM O DESIGN DA IMAGEM ---
+    if (interaction.commandName === 'xp') {
+        const userXp = xpDB.get(interaction.user.id) || 0;
+
+        const embedXp = new EmbedBuilder()
+            .setColor(COR_BORDA) // Borda Cinza
+            .setTitle('✨ Níveis')
+            .setDescription(
+                '🔴 **/veterano III** 125.000 XP - Silenciar e ensurdecer outros membros.\n' +
+                '🔴 **/veterano II** 85.000 XP - Poder mover outros membros de call.\n' +
+                '🔴 **/veterano I** 60.000 XP - Usar figurinhas externas e criar expressões.\n\n' +
+                '🟡 **/mestre III** 40.000 XP - Acesso aos emojis externos.\n' +
+                '🟡 **/mestre II** 20.000 XP - Mais 1.0x no multiplicador.\n' +
+                '🟡 **/mestre I** 10.000 XP - Usar efeitos sonoros externos.\n\n' +
+                '🟣 **/aprendiz III** 5.500 XP - Acesso aos efeitos sonoros do Discord.\n' +
+                '🟣 **/aprendiz II** 2.500 XP - Mais 1.0x no multiplicador.\n' +
+                '🟣 **/aprendiz I** 500 XP - Cor diferente no nome.\n\n' +
+                'Ganhe mais **XP** interagindo no servidor\n' +
+                'Para ver o seu XP digite `/xp ver` no canal #cmds\n' +
+                'Todas as permissões concedidas em níveis menores se mantêm.'
+            )
+            .setFooter({ text: `O teu XP atual: ${userXp} XP`, iconURL: interaction.user.displayAvatarURL() });
+
+        await interaction.reply({ embeds: [embedXp] });
+    }
+
     if (interaction.commandName === 'redes') {
         const embed = new EmbedBuilder()
-            .setColor(0x2F3136)
+            .setColor(COR_BORDA)
             .setTitle('Fica por perto 🤍')
             .setDescription('Vídeos, lives e um pouco do meu dia a dia.\nSegue as minhas redes e vem fazer parte da comunidade.')
             .addFields(
@@ -213,7 +236,7 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'live') {
         const embed = new EmbedBuilder()
-            .setColor(0xFF0000)
+            .setColor(COR_BORDA)
             .setTitle('Estamos em direto 🔴')
             .setURL('https://www.tiktok.com/@noxdu7/live')
             .setDescription('A live já começou! Vem conversar e acompanhar o direto.\nA tua presença faz a diferença 🤍\n\n● Live online')
@@ -223,7 +246,7 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'video') {
         const embed = new EmbedBuilder()
-            .setColor(0x00BFFF)
+            .setColor(COR_BORDA)
             .setTitle('Vídeo novo acabou de sair 🎬')
             .setURL('https://www.tiktok.com/@noxdu7')
             .setDescription('Quem puder ir dar uma força 🙌\nPassa por lá, deixa o teu gosto e diz o que achaste!\n\n**Novo conteúdo**\n[Ver vídeo no TikTok](https://www.tiktok.com/@noxdu7)')
@@ -233,7 +256,7 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'loja') {
         const embed = new EmbedBuilder()
-            .setColor(0x000000)
+            .setColor(COR_BORDA)
             .setTitle('Nox Crosshair')
             .setDescription('**Adquira seu aim abaixo** ⬇️')
             .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); 
@@ -244,14 +267,9 @@ client.on('interactionCreate', async interaction => {
         await interaction.reply({ embeds: [embed], components: [row] });
     }
 
-    if (interaction.commandName === 'xp') {
-        const xp = xpDB.get(interaction.user.id) || 0;
-        await interaction.reply(`⭐ O seu XP atual é: **${xp}**.`);
-    }
-
     if (interaction.commandName === 'painel-ticket') {
         const embed = new EmbedBuilder()
-            .setColor(0x2F3136)
+            .setColor(COR_BORDA)
             .setTitle('Central de Atendimento')
             .setDescription('Selecione o tipo de ticket abaixo para abrir um canal privado com a equipa.');
         
