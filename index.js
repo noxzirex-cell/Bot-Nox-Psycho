@@ -133,12 +133,46 @@ client.on('interactionCreate', async interaction => {
     }
 
     // --- COMANDOS SLASH (Respostas visuais) ---
-    if (interaction.commandName === 'regras') {
-        const embed = new EmbedBuilder()
-            .setColor(0x2F3136)
-            .setTitle('👑 REGRAS')
-            .setDescription('Estas são as regras do servidor: ao entrar no mesmo e participar da comunidade, você concorda com todas.\n\n**1. Arquivos**\nNão nos responsabilizamos por arquivos de terceiros.\n\n**2. Comportamento**\nÉ dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia e etc.\n\n**3. Arquivos maliciosos**\nÉ proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros e etc.\n\n**4. Divulgação de serviços**\nÉ proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\n**5. Uso dos canais**\nÉ o dever de todos o uso correto de todos os canais, sem bançucar ou algo do gênero.\n\n**6. Hack ou apologia**\nÉ estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\n**7. Regra do bom senso**\nExigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.');
-        await interaction.reply({ embeds: [embed] });
+   if (interaction.commandName === 'regras') {
+    const embed = new EmbedBuilder()
+        .setColor(0xD4AF37) // Cor dourada elegante
+        .setTitle('👑 **REGRAS DO SERVIDOR**')
+        .setDescription('*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*\n\u200B') // \u200B cria um espaço invisível
+        .addFields(
+            { 
+                name: '📁 **1. Arquivos**', 
+                value: 'Não nos responsabilizamos por arquivos de terceiros.\n\u200B' 
+            },
+            { 
+                name: '🤝 **2. Comportamento**', 
+                value: 'É dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia, etc.\n\u200B' 
+            },
+            { 
+                name: '⚠️ **3. Arquivos maliciosos**', 
+                value: 'É proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros, etc.\n\u200B' 
+            },
+            { 
+                name: '📢 **4. Divulgação de serviços**', 
+                value: 'É proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\u200B' 
+            },
+            { 
+                name: '💬 **5. Uso dos canais**', 
+                value: 'É o dever de todos o uso correto de todos os canais, sem bagunçar ou algo do gênero.\n\u200B' 
+            },
+            { 
+                name: '🚫 **6. Hack ou apologia**', 
+                value: 'É estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\u200B' 
+            },
+            { 
+                name: '🧠 **7. Regra do bom senso**', 
+                value: 'Exigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.' 
+            }
+        )
+        .setFooter({ text: 'Nox Psycho • Boa estadia!', iconURL: interaction.guild.iconURL() }) // Coloca o ícone do servidor no rodapé
+        .setTimestamp();
+
+    await interaction.reply({ embeds: [embed] });
+}
     }
 
     if (interaction.commandName === 'redes') {
