@@ -1,0 +1,12 @@
+{
+  "canalPunicao": "1566206192823312404",
+  "cargoBan": "1567307867466498164",
+  "canalContadorVoz": "COLOQUE_O_ID_DO_CANAL_DE_VOZ_AQUI",
+  "canalXp": "1567318868353884161",
+  "cargoMiraFixa": "1574383795384352839",
+  "cargoOtimizacao": "COLOQUE_O_ID_DO_CARGO_AQUI",
+  "categorias": {
+    "vendas": "COLOQUE_O_ID_DA_CATEGORIA_VENDAS_AQUI",
+    "suporte": "COLOQUE_O_ID_DA_CATEGORIA_SUPORTE_AQUI"
+  }
+}
