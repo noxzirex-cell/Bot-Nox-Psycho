@@ -4,8 +4,7 @@ const {
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
-    SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
-    MessageFlags 
+    SeparatorBuilder, MessageFlags 
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
@@ -23,9 +22,16 @@ const config = {
     canalTranscript: "1568355243824254976"
 };
 
-const COR_BORDA = 0x2B2D31; 
-const COR_AVISO = 0xFF0000; 
-const COR_DESTAQUE = 0x5865F2; // Azul Discord
+// Paleta de Cores Premium
+const CORES = {
+    DISCORD: 0x5865F2,
+    VERMELHO: 0xED4245,
+    VERDE: 0x57F287,
+    DOURADO: 0xFEE75C,
+    CINZA: 0x2B2D31,
+    ROXO: 0x9B59B6
+};
+
 const spamMap = new Map();
 const xpDB = new Map();
 
@@ -66,7 +72,7 @@ client.once('clientReady', async () => {
 });
 
 // ==========================================
-// 2. LOGS DE ENTRADA, SAÍDA E CONTADOR
+// 2. LOGS DE ENTRADA E SAÍDA
 // ==========================================
 client.on('guildMemberAdd', async member => {
     const canalVoz = member.guild.channels.cache.get(config.canalContadorVoz);
@@ -75,18 +81,15 @@ client.on('guildMemberAdd', async member => {
     const canalLog = member.guild.channels.cache.get(config.canalLogsEntrada);
     if (canalLog) {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_DESTAQUE) // Azul para entrada
+            .setAccentColor(CORES.VERDE)
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📥 Novo Membro\n**${member.user.tag}** acabou de entrar no servidor!\n\u200B`))
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📥 Novo Membro\n> **${member.user.tag}** entrou no servidor.\n\u200B`))
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Bem-vindo(a)!`));
-        await canalLog.send({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 
-        });
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Seja bem-vindo!`));
+        await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
 
@@ -97,18 +100,15 @@ client.on('guildMemberRemove', async member => {
     const canalLog = member.guild.channels.cache.get(config.canalLogsSaida);
     if (canalLog) {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_AVISO) // Vermelho para saída
+            .setAccentColor(CORES.VERMELHO)
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📤 Membro Saiu\n**${member.user.tag}** saiu do servidor.\n\u200B`))
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📤 Membro Saiu\n> **${member.user.tag}** saiu do servidor.\n\u200B`))
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Até à próxima.`));
-        await canalLog.send({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 
-        });
+        await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
 
@@ -123,24 +123,21 @@ client.on('messageCreate', async message => {
         try {
             const membro = await message.guild.members.fetch(message.author.id);
             if (membro.bannable) {
-                await membro.ban({ reason: 'Auto-Ban: Mensagem enviada no canal proibido.' });
+                await membro.ban({ reason: 'Auto-Ban: Mensagem no canal proibido.' });
                 await message.delete().catch(() => {});
                 
                 const logBan = message.guild.channels.cache.get(config.canalLogsBan);
                 if (logBan) {
                     const container = new ContainerBuilder()
-                        .setAccentColor(COR_AVISO)
+                        .setAccentColor(CORES.VERMELHO)
                         .addSectionComponents(
                             new SectionBuilder()
-                                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🔨 Auto-Ban Executado\n**${message.author.tag}** foi banido(a).\n\n**Motivo:** Mensagem no canal proibido.\n\u200B`))
+                                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🔨 Auto-Ban Executado\n> **${message.author.tag}** foi banido.\n\n**Motivo:** Mensagem no canal proibido.\n\u200B`))
                                 .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                         )
                         .addSeparatorComponents(new SeparatorBuilder())
                         .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${message.author.id}\` • Ação Automática.`));
-                    await logBan.send({ 
-                        components: [container],
-                        flags: MessageFlags.IsComponentsV2 
-                    });
+                    await logBan.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
                 }
             }
         } catch (err) { console.log('❌ Erro ao banir:', err); }
@@ -166,18 +163,15 @@ client.on('messageCreate', async message => {
             const logBan = message.guild.channels.cache.get(config.canalLogsBan);
             if (logBan) {
                 const container = new ContainerBuilder()
-                    .setAccentColor(COR_AVISO)
+                    .setAccentColor(CORES.VERMELHO)
                     .addSectionComponents(
                         new SectionBuilder()
-                            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🚫 Spam Detectado\n**${message.author.tag}** recebeu castigo de 10 minutos.\n\n**Canal:** <#${message.channel.id}>\n\u200B`))
+                            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🚫 Spam Detectado\n> **${message.author.tag}** recebeu castigo de 10 minutos.\n\n**Canal:** <#${message.channel.id}>\n\u200B`))
                             .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                     )
                     .addSeparatorComponents(new SeparatorBuilder())
                     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${userId}\` • Ação Automática.`));
-                await logBan.send({ 
-                    components: [container],
-                    flags: MessageFlags.IsComponentsV2 
-                });
+                await logBan.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             }
             spamMap.delete(userId);
         } catch (err) { console.log('❌ Erro anti-spam:', err); }
@@ -221,23 +215,22 @@ client.on('interactionCreate', async interaction => {
             );
             
             const container = new ContainerBuilder()
-                .setAccentColor(isVendas ? COR_DESTAQUE : COR_BORDA)
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`# 🎫 Ticket de ${tipo}\n*Olá ${interaction.user}, a equipa foi notificada.*`)
+                .setAccentColor(isVendas ? CORES.VERDE : CORES.DISCORD)
+                .addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🎫 Ticket de ${tipo}\n*Olá ${interaction.user}, a equipa foi notificada.*\n\u200B`))
+                        .setThumbnailAccessory(interaction.user.displayAvatarURL({ dynamic: true }))
                 )
                 .addSeparatorComponents(new SeparatorBuilder())
                 .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`Por favor, descreve a tua dúvida ou problema abaixo.\nUm membro da equipa irá atender-te em breve.\n\u200B`)
+                    new TextDisplayBuilder().setContent(`> Por favor, descreve a tua dúvida abaixo.\n> Um membro da equipa irá atender-te em breve.\n\u200B`)
                 )
                 .addActionRowComponents(rowFechar)
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(`-# Nox Psycho • Suporte Oficial.`)
                 );
 
-            await canalTicket.send({ 
-                components: [container],
-                flags: MessageFlags.IsComponentsV2 
-            });
+            await canalTicket.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
         }
 
         // --- FECHAR TICKET COM TRANSCRIPT ---
@@ -272,20 +265,20 @@ client.on('interactionCreate', async interaction => {
     
     if (interaction.commandName === 'regras') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(CORES.DOURADO)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(`# 👑 Regras do Servidor\n*Ao participar da comunidade, concordas com todas as regras abaixo.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(
-                    `### 📁 1. Arquivos\nNão nos responsabilizamos por arquivos de terceiros.\n\n` +
-                    `### 🤝 2. Comportamento\nRespeito total. Proibido racismo, gordofobia, pedofilia, etc.\n\n` +
-                    `### ⚠️ 3. Arquivos maliciosos\nProibido gore, pedofilia ou dados de terceiros.\n\n` +
-                    `### 📢 4. Divulgação\nProibida divulgação sem consentimento da staff.\n\n` +
-                    `### 💬 5. Uso dos canais\nUso correto e sem bagunçar.\n\n` +
-                    `### 🚫 6. Hack\nProibido uso ou apologia a cheats.\n\n` +
-                    `### 🧠 7. Bom senso\nExigimos respeito. Punições até banimento.`
+                    `### 📁 1. Arquivos\n> Não nos responsabilizamos por arquivos de terceiros.\n\n` +
+                    `### 🤝 2. Comportamento\n> Respeito total. Proibido racismo, gordofobia, pedofilia, etc.\n\n` +
+                    `### ⚠️ 3. Arquivos maliciosos\n> Proibido gore, pedofilia ou dados de terceiros.\n\n` +
+                    `### 📢 4. Divulgação\n> Proibida divulgação sem consentimento da staff.\n\n` +
+                    `### 💬 5. Uso dos canais\n> Uso correto e sem bagunçar.\n\n` +
+                    `### 🚫 6. Hack\n> Proibido uso ou apologia a cheats.\n\n` +
+                    `### 🧠 7. Bom senso\n> Exigimos respeito. Punições até banimento.`
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
@@ -297,10 +290,10 @@ client.on('interactionCreate', async interaction => {
     if (interaction.commandName === 'xp') {
         const userXp = xpDB.get(interaction.user.id) || 0;
         const container = new ContainerBuilder()
-            .setAccentColor(COR_DESTAQUE)
+            .setAccentColor(CORES.ROXO)
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Sistema de Níveis\nO teu progresso atual: **${userXp} XP**`))
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Sistema de Níveis\n> O teu progresso atual: **${userXp} XP**\n\u200B`))
                     .setThumbnailAccessory(interaction.user.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
@@ -318,13 +311,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'redes') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(CORES.CINZA)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(`# Fica por perto 🤍\n*Vídeos, lives e um pouco do meu dia a dia.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`Segue as minhas redes e vem fazer parte da comunidade!`)
+                new TextDisplayBuilder().setContent(`> Segue as minhas redes e vem fazer parte da comunidade!\n\u200B`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
@@ -338,13 +331,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'live') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_AVISO)
+            .setAccentColor(CORES.VERMELHO)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(`# 🔴 Estamos em Direto!\n*A live já começou! Vem conversar e acompanhar.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`A tua presença faz a diferença 🤍`)
+                new TextDisplayBuilder().setContent(`> A tua presença faz a diferença 🤍\n\u200B`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
@@ -356,13 +349,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'video') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(CORES.CINZA)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(`# 🎬 Vídeo Novo!\n*Quem puder ir dar uma força 🙌*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`Passa por lá, deixa o teu gosto e diz o que achaste!`)
+                new TextDisplayBuilder().setContent(`> Passa por lá, deixa o teu gosto e diz o que achaste!\n\u200B`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
@@ -375,13 +368,13 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'loja') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_DESTAQUE)
+            .setAccentColor(CORES.VERDE)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 🎯 Nox Crosshair\n**Adquira seu aim abaixo** ⬇️`)
+                new TextDisplayBuilder().setContent(`# 🎯 Nox Crosshair\n> **Adquira seu aim abaixo** ⬇️\n\u200B`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`Personaliza o teu foco e melhora o teu desempenho.`)
+                new TextDisplayBuilder().setContent(`> Personaliza o teu foco e melhora o teu desempenho.\n\u200B`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
@@ -393,29 +386,29 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'painel-ticket') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_DESTAQUE)
-            // .addMediaGalleryComponents(
-            //     new MediaGalleryBuilder().addItems(
-            //         new MediaGalleryItemBuilder().setURL('LINK_DA_TUA_IMAGEM_AQUI')
-            //     )
-            // ) // Descomenta e coloca o link para teres um banner
+            .setAccentColor(CORES.DISCORD)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento\n*Bem-vindo(a) à nossa central de suporte.*`)
+                new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento\n*Bem-vindo(a)! Estamos aqui para ajudar.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`Para abrir um ticket, seleciona uma das opções abaixo:\n\n🛒 **Vendas:** Dúvidas sobre produtos ou compras.\n🛠️ **Suporte:** Ajuda técnica ou problemas no servidor.`)
+                new TextDisplayBuilder().setContent(
+                    `Para abrir um ticket, por favor seleciona uma das opções abaixo:\n\n` +
+                    `🛒 **Vendas**\n> *Dúvidas sobre produtos, preços ou efetuar compras.*\n\n` +
+                    `🛠️ **Suporte**\n> *Ajuda técnica, problemas no servidor ou denúncias.*`
+                )
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Abrir Vendas').setEmoji('🛒').setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Abrir Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
+                    new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Abrir Vendas').setEmoji('🛒').setStyle(ButtonStyle.Success), 
+                    new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Abrir Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Primary) 
                 )
             )
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`-# Nox Psycho • Atendimento rápido e seguro.`)
+                new TextDisplayBuilder().setContent(`-# 🛡️ Nox Psycho • O teu atendimento começa aqui.`)
             );
+
         await interaction.reply({ 
             components: [container],
             flags: MessageFlags.IsComponentsV2 
