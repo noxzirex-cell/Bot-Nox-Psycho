@@ -1,12 +1,12 @@
 {
   "canalPunicao": "1566206192823312404",
+  "canalLogsBan": "1578648674685161482", 
   "cargoBan": "1567307867466498164",
-  "canalContadorVoz": "COLOQUE_O_ID_DO_CANAL_DE_VOZ_AQUI",
+  "canalContadorVoz": "1567307867466498164",
   "canalXp": "1567318868353884161",
   "cargoMiraFixa": "1574383795384352839",
-  "cargoOtimizacao": "COLOQUE_O_ID_DO_CARGO_AQUI",
   "categorias": {
-    "vendas": "COLOQUE_O_ID_DA_CATEGORIA_VENDAS_AQUI",
-    "suporte": "COLOQUE_O_ID_DA_CATEGORIA_SUPORTE_AQUI"
+    "vendas": "1567997524759941212",
+    "suporte": "1568304444758556782"
   }
 }
