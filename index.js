@@ -9,13 +9,14 @@ const {
 // CONFIGURAÇÕES (Substitui os IDs em falta!)
 // ==========================================
 const config = {
-    canalPunicao: "1566206192823312404", // Auto-ban
-    cargoBan: "1567307867466498164",     // Cargo de ban (opcional, para registo)
-    canalContadorVoz: "COLOQUE_O_ID_AQUI", // Canal de voz onde o bot vai contar membros
+    canalPunicao: "1566206192823312404", // Canal que dá ban automático
+    canalLogsBan: "1578648674685161482", // Canal onde o aviso de ban vai aparecer
+    cargoBan: "1567307867466498164",     // Cargo de ban (opcional)
+    canalContadorVoz: "1567307867466498164", // Canal de voz para contador
     canalXp: "1567318868353884161",      // Canal de XP
     cargoMiraFixa: "1574383795384352839",// Cargo Mira Fixa
-    categoriaVendas: "COLOQUE_O_ID_AQUI", // Categoria onde os tickets de vendas serão criados
-    categoriaSuporte: "COLOQUE_O_ID_AQUI" // Categoria onde os tickets de suporte serão criados
+    categoriaVendas: "1567997524759941212", 
+    categoriaSuporte: "1568304444758556782" 
 };
 
 const client = new Client({
@@ -62,13 +63,42 @@ client.once('ready', async () => {
 client.on('messageCreate', async message => {
     if (message.author.bot || !message.guild) return;
 
-    // --- PUNIÇÃO AUTOMÁTICA ---
+    // --- PUNIÇÃO AUTOMÁTICA (AUTO-BAN) ---
     if (message.channel.id === config.canalPunicao) {
         try {
             const membro = await message.guild.members.fetch(message.author.id);
+            
             if (membro.bannable) {
                 await membro.ban({ reason: 'Auto-Ban: Mensagem enviada no canal restrito.' });
                 console.log(`🔨 Banido: ${message.author.tag} (Auto-Ban).`);
+
+                // Cria o Embed de Aviso
+                const embedAviso = new EmbedBuilder()
+                    .setColor(0xFF0000)
+                    .setTitle('🔨 Auto-Ban Executado')
+                    .setDescription(`O utilizador **${message.author.tag}** (\`${message.author.id}\`) foi banido automaticamente.`)
+                    .addFields(
+                        { name: '📍 Canal', value: `<#${message.channel.id}>`, inline: true },
+                        { name: '📝 Motivo', value: 'Enviou mensagem no canal proibido.', inline: true },
+                        { name: '💬 Mensagem Apagada', value: `\`\`\`${message.content.substring(0, 100) || "Sem texto (Apenas mídia)"}\`\`\`` }
+                    )
+                    .setFooter({ text: 'Sistema de Auto-Moderação', iconURL: client.user.displayAvatarURL() })
+                    .setTimestamp();
+
+                // Tenta enviar para o canal de logs, se não existir, manda no canal da punição
+                const canalLogs = message.guild.channels.cache.get(config.canalLogsBan);
+                if (canalLogs && config.canalLogsBan !== "COLOQUE_O_ID_DO_CANAL_DE_LOGS_AQUI") {
+                    await canalLogs.send({ embeds: [embedAviso] });
+                } else {
+                    await message.channel.send({ embeds: [embedAviso] });
+                }
+
+            } else {
+                const embedErro = new EmbedBuilder()
+                    .setColor(0xFFA500)
+                    .setTitle('⚠️ Falha ao Banir')
+                    .setDescription(`O utilizador ${message.author} enviou mensagem no canal proibido, mas **eu não tenho permissão para o banir** (Cargo superior ao meu).`);
+                await message.channel.send({ embeds: [embedErro] });
             }
         } catch (err) { 
             console.log('❌ Erro ao banir:', err); 
@@ -79,7 +109,7 @@ client.on('messageCreate', async message => {
     // --- SISTEMA DE XP ---
     const userId = message.author.id;
     let xpAtual = xpDB.get(userId) || 0;
-    xpAtual += 10; // Dá 10 XP por mensagem
+    xpAtual += 10;
     xpDB.set(userId, xpAtual);
 });
 
@@ -88,7 +118,7 @@ client.on('messageCreate', async message => {
 // ==========================================
 async function atualizarContadorVoz(guild) {
     const canal = guild.channels.cache.get(config.canalContadorVoz);
-    if (!canal) return;
+    if (!canal || config.canalContadorVoz === "COLOQUE_O_ID_DO_CANAL_DE_VOZ_AQUI") return;
     const totalMembros = guild.memberCount;
     try {
         await canal.setName(`👥 Membros: ${totalMembros}`);
@@ -111,7 +141,7 @@ client.on('interactionCreate', async interaction => {
             const tipo = isVendas ? 'Vendas' : 'Suporte';
             const categoria = isVendas ? config.categoriaVendas : config.categoriaSuporte;
 
-            if(categoria === "COLOQUE_O_ID_AQUI") {
+            if(categoria.includes("COLOQUE_O_ID")) {
                 return interaction.reply({ content: '⚠️ O administrador ainda não configurou a categoria para este ticket.', ephemeral: true });
             }
 
@@ -148,11 +178,9 @@ client.on('interactionCreate', async interaction => {
     }
 
     // --- COMANDOS SLASH ---
-    
-    // COMANDO REGRAS ATUALIZADO E BONITO
     if (interaction.commandName === 'regras') {
         const embed = new EmbedBuilder()
-            .setColor(0xD4AF37) // Cor dourada elegante
+            .setColor(0xD4AF37) 
             .setTitle('👑 **REGRAS DO SERVIDOR**')
             .setDescription('*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*\n\u200B') 
             .addFields(
@@ -179,7 +207,7 @@ client.on('interactionCreate', async interaction => {
                 { name: 'TikTok', value: '[Clique aqui](https://www.tiktok.com/@noxdu7)', inline: true },
                 { name: 'Instagram', value: '[Clique aqui](https://www.instagram.com/_.rafaeldu7/)', inline: true }
             )
-            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); 
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -189,7 +217,7 @@ client.on('interactionCreate', async interaction => {
             .setTitle('Estamos em direto 🔴')
             .setURL('https://www.tiktok.com/@noxdu7/live')
             .setDescription('A live já começou! Vem conversar e acompanhar o direto.\nA tua presença faz a diferença 🤍\n\n● Live online')
-            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); 
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -199,7 +227,7 @@ client.on('interactionCreate', async interaction => {
             .setTitle('Vídeo novo acabou de sair 🎬')
             .setURL('https://www.tiktok.com/@noxdu7')
             .setDescription('Quem puder ir dar uma força 🙌\nPassa por lá, deixa o teu gosto e diz o que achaste!\n\n**Novo conteúdo**\n[Ver vídeo no TikTok](https://www.tiktok.com/@noxdu7)')
-            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); 
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -208,7 +236,7 @@ client.on('interactionCreate', async interaction => {
             .setColor(0x000000)
             .setTitle('Nox Crosshair')
             .setDescription('**Adquira seu aim abaixo** ⬇️')
-            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); 
         
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji('🛒').setStyle(ButtonStyle.Success)
