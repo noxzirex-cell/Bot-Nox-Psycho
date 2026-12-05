@@ -4,7 +4,19 @@ const {
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
     ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder 
 } = require('discord.js');
-const config = require('./config.json');
+
+// ==========================================
+// CONFIGURAÇÕES (Substitui os IDs em falta!)
+// ==========================================
+const config = {
+    canalPunicao: "1566206192823312404", // Auto-ban
+    cargoBan: "1567307867466498164",     // Cargo de ban (opcional, para registo)
+    canalContadorVoz: "COLOQUE_O_ID_AQUI", // Canal de voz onde o bot vai contar membros
+    canalXp: "1567318868353884161",      // Canal de XP
+    cargoMiraFixa: "1574383795384352839",// Cargo Mira Fixa
+    categoriaVendas: "COLOQUE_O_ID_AQUI", // Categoria onde os tickets de vendas serão criados
+    categoriaSuporte: "COLOQUE_O_ID_AQUI" // Categoria onde os tickets de suporte serão criados
+};
 
 const client = new Client({
     intents: [
@@ -17,7 +29,6 @@ const client = new Client({
     partials: [Partials.Channel, Partials.Message, Partials.GuildMember]
 });
 
-// Memória temporária para XP (Recomendo usar um banco de dados em produção)
 const xpDB = new Map();
 
 // ==========================================
@@ -98,7 +109,11 @@ client.on('interactionCreate', async interaction => {
         if (interaction.customId === 'abrir_vendas' || interaction.customId === 'abrir_suporte') {
             const isVendas = interaction.customId === 'abrir_vendas';
             const tipo = isVendas ? 'Vendas' : 'Suporte';
-            const categoria = isVendas ? config.categorias.vendas : config.categorias.suporte;
+            const categoria = isVendas ? config.categoriaVendas : config.categoriaSuporte;
+
+            if(categoria === "COLOQUE_O_ID_AQUI") {
+                return interaction.reply({ content: '⚠️ O administrador ainda não configurou a categoria para este ticket.', ephemeral: true });
+            }
 
             const canalTicket = await interaction.guild.channels.create({
                 name: `🎫-${tipo.toLowerCase()}-${interaction.user.username}`,
@@ -132,47 +147,27 @@ client.on('interactionCreate', async interaction => {
         return;
     }
 
-    // --- COMANDOS SLASH (Respostas visuais) ---
-   if (interaction.commandName === 'regras') {
-    const embed = new EmbedBuilder()
-        .setColor(0xD4AF37) // Cor dourada elegante
-        .setTitle('👑 **REGRAS DO SERVIDOR**')
-        .setDescription('*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*\n\u200B') // \u200B cria um espaço invisível
-        .addFields(
-            { 
-                name: '📁 **1. Arquivos**', 
-                value: 'Não nos responsabilizamos por arquivos de terceiros.\n\u200B' 
-            },
-            { 
-                name: '🤝 **2. Comportamento**', 
-                value: 'É dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia, etc.\n\u200B' 
-            },
-            { 
-                name: '⚠️ **3. Arquivos maliciosos**', 
-                value: 'É proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros, etc.\n\u200B' 
-            },
-            { 
-                name: '📢 **4. Divulgação de serviços**', 
-                value: 'É proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\u200B' 
-            },
-            { 
-                name: '💬 **5. Uso dos canais**', 
-                value: 'É o dever de todos o uso correto de todos os canais, sem bagunçar ou algo do gênero.\n\u200B' 
-            },
-            { 
-                name: '🚫 **6. Hack ou apologia**', 
-                value: 'É estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\u200B' 
-            },
-            { 
-                name: '🧠 **7. Regra do bom senso**', 
-                value: 'Exigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.' 
-            }
-        )
-        .setFooter({ text: 'Nox Psycho • Boa estadia!', iconURL: interaction.guild.iconURL() }) // Coloca o ícone do servidor no rodapé
-        .setTimestamp();
+    // --- COMANDOS SLASH ---
+    
+    // COMANDO REGRAS ATUALIZADO E BONITO
+    if (interaction.commandName === 'regras') {
+        const embed = new EmbedBuilder()
+            .setColor(0xD4AF37) // Cor dourada elegante
+            .setTitle('👑 **REGRAS DO SERVIDOR**')
+            .setDescription('*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*\n\u200B') 
+            .addFields(
+                { name: '📁 **1. Arquivos**', value: 'Não nos responsabilizamos por arquivos de terceiros.\n\u200B' },
+                { name: '🤝 **2. Comportamento**', value: 'É dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia, etc.\n\u200B' },
+                { name: '⚠️ **3. Arquivos maliciosos**', value: 'É proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros, etc.\n\u200B' },
+                { name: '📢 **4. Divulgação de serviços**', value: 'É proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\u200B' },
+                { name: '💬 **5. Uso dos canais**', value: 'É o dever de todos o uso correto de todos os canais, sem bagunçar ou algo do gênero.\n\u200B' },
+                { name: '🚫 **6. Hack ou apologia**', value: 'É estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\u200B' },
+                { name: '🧠 **7. Regra do bom senso**', value: 'Exigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.' }
+            )
+            .setFooter({ text: 'Nox Psycho • Boa estadia!', iconURL: interaction.guild.iconURL() })
+            .setTimestamp();
 
-    await interaction.reply({ embeds: [embed] });
-}
+        await interaction.reply({ embeds: [embed] });
     }
 
     if (interaction.commandName === 'redes') {
@@ -184,7 +179,7 @@ client.on('interactionCreate', async interaction => {
                 { name: 'TikTok', value: '[Clique aqui](https://www.tiktok.com/@noxdu7)', inline: true },
                 { name: 'Instagram', value: '[Clique aqui](https://www.instagram.com/_.rafaeldu7/)', inline: true }
             )
-            .setImage('https://i.imgur.com/ExemploDeImagem.png'); // Substitua pelo link da imagem
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -194,7 +189,7 @@ client.on('interactionCreate', async interaction => {
             .setTitle('Estamos em direto 🔴')
             .setURL('https://www.tiktok.com/@noxdu7/live')
             .setDescription('A live já começou! Vem conversar e acompanhar o direto.\nA tua presença faz a diferença 🤍\n\n● Live online')
-            .setImage('https://i.imgur.com/ExemploDeImagemLive.png'); // Substitua pelo link da imagem
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -204,7 +199,7 @@ client.on('interactionCreate', async interaction => {
             .setTitle('Vídeo novo acabou de sair 🎬')
             .setURL('https://www.tiktok.com/@noxdu7')
             .setDescription('Quem puder ir dar uma força 🙌\nPassa por lá, deixa o teu gosto e diz o que achaste!\n\n**Novo conteúdo**\n[Ver vídeo no TikTok](https://www.tiktok.com/@noxdu7)')
-            .setImage('https://i.imgur.com/ExemploDeImagemVideo.png'); // Substitua pelo link da imagem
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
         await interaction.reply({ embeds: [embed] });
     }
 
@@ -213,7 +208,7 @@ client.on('interactionCreate', async interaction => {
             .setColor(0x000000)
             .setTitle('Nox Crosshair')
             .setDescription('**Adquira seu aim abaixo** ⬇️')
-            .setImage('https://i.imgur.com/ExemploDeImagemMira.png'); // Substitua pelo link da imagem
+            .setImage('COLOQUE_O_LINK_DA_IMAGEM_AQUI'); // Coloca o link da imagem que mostraste
         
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji('🛒').setStyle(ButtonStyle.Success)
@@ -240,7 +235,6 @@ client.on('interactionCreate', async interaction => {
     }
 });
 
-// Tratamento de erros para evitar que o bot caia
 process.on('unhandledRejection', error => {
     console.error('Unhandled promise rejection:', error);
 });
