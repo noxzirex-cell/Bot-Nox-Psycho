@@ -5,7 +5,7 @@ const {
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
-    MessageFlags // <-- IMPORTANTE: Flag para os Componentes v2
+    MessageFlags 
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
@@ -15,7 +15,7 @@ const discordTranscripts = require('discord-html-transcripts');
 const config = {
     canalBan: "1566206192823312404",
     categoriaVendas: "1568308808424489112",
-    categoriaSuporte: "1568308808424489112", // Se tiveres uma categoria só para suporte, troca aqui
+    categoriaSuporte: "1568308808424489112",
     canalContadorVoz: "1568304762653380711",
     canalLogsBan: "1567307867466498164",
     canalLogsSaida: "1578648674685161482",
@@ -23,8 +23,9 @@ const config = {
     canalTranscript: "1568355243824254976"
 };
 
-const COR_BORDA = 0x2B2D31; // Cinza/Transparente
-const COR_AVISO = 0xFF0000; // Vermelho
+const COR_BORDA = 0x2B2D31; 
+const COR_AVISO = 0xFF0000; 
+const COR_DESTAQUE = 0x5865F2; // Azul Discord
 const spamMap = new Map();
 const xpDB = new Map();
 
@@ -74,17 +75,17 @@ client.on('guildMemberAdd', async member => {
     const canalLog = member.guild.channels.cache.get(config.canalLogsEntrada);
     if (canalLog) {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(COR_DESTAQUE) // Azul para entrada
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📥 Novo Membro\n**${member.user.tag}** entrou no servidor.\n\u200B`))
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📥 Novo Membro\n**${member.user.tag}** acabou de entrar no servidor!\n\u200B`))
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\``));
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Bem-vindo(a)!`));
         await canalLog.send({ 
             components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+            flags: MessageFlags.IsComponentsV2 
         });
     }
 });
@@ -96,17 +97,17 @@ client.on('guildMemberRemove', async member => {
     const canalLog = member.guild.channels.cache.get(config.canalLogsSaida);
     if (canalLog) {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_AVISO)
+            .setAccentColor(COR_AVISO) // Vermelho para saída
             .addSectionComponents(
                 new SectionBuilder()
                     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📤 Membro Saiu\n**${member.user.tag}** saiu do servidor.\n\u200B`))
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\``));
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Até à próxima.`));
         await canalLog.send({ 
             components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+            flags: MessageFlags.IsComponentsV2 
         });
     }
 });
@@ -131,14 +132,14 @@ client.on('messageCreate', async message => {
                         .setAccentColor(COR_AVISO)
                         .addSectionComponents(
                             new SectionBuilder()
-                                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🔨 Auto-Ban Executado\n**${message.author.tag}** foi banido.\n**Motivo:** Mensagem no canal proibido.\n\u200B`))
+                                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🔨 Auto-Ban Executado\n**${message.author.tag}** foi banido(a).\n\n**Motivo:** Mensagem no canal proibido.\n\u200B`))
                                 .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                         )
                         .addSeparatorComponents(new SeparatorBuilder())
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${message.author.id}\``));
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${message.author.id}\` • Ação Automática.`));
                     await logBan.send({ 
                         components: [container],
-                        flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+                        flags: MessageFlags.IsComponentsV2 
                     });
                 }
             }
@@ -168,14 +169,14 @@ client.on('messageCreate', async message => {
                     .setAccentColor(COR_AVISO)
                     .addSectionComponents(
                         new SectionBuilder()
-                            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🚫 Spam Detectado\n**${message.author.tag}** recebeu castigo de 10 minutos.\n**Canal:** <#${message.channel.id}>\n\u200B`))
+                            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🚫 Spam Detectado\n**${message.author.tag}** recebeu castigo de 10 minutos.\n\n**Canal:** <#${message.channel.id}>\n\u200B`))
                             .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                     )
                     .addSeparatorComponents(new SeparatorBuilder())
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${userId}\``));
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${userId}\` • Ação Automática.`));
                 await logBan.send({ 
                     components: [container],
-                    flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+                    flags: MessageFlags.IsComponentsV2 
                 });
             }
             spamMap.delete(userId);
@@ -220,18 +221,22 @@ client.on('interactionCreate', async interaction => {
             );
             
             const container = new ContainerBuilder()
-                .setAccentColor(COR_BORDA)
-                .addSectionComponents(
-                    new SectionBuilder()
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🎫 Ticket de ${tipo}\nOlá ${interaction.user}, aguarde que a equipa irá atender você em breve.\n\u200B`))
-                        .setThumbnailAccessory(interaction.user.displayAvatarURL({ dynamic: true }))
+                .setAccentColor(isVendas ? COR_DESTAQUE : COR_BORDA)
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`# 🎫 Ticket de ${tipo}\n*Olá ${interaction.user}, a equipa foi notificada.*`)
                 )
                 .addSeparatorComponents(new SeparatorBuilder())
-                .addActionRowComponents(rowFechar);
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`Por favor, descreve a tua dúvida ou problema abaixo.\nUm membro da equipa irá atender-te em breve.\n\u200B`)
+                )
+                .addActionRowComponents(rowFechar)
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`-# Nox Psycho • Suporte Oficial.`)
+                );
 
             await canalTicket.send({ 
                 components: [container],
-                flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+                flags: MessageFlags.IsComponentsV2 
             });
         }
 
@@ -263,160 +268,163 @@ client.on('interactionCreate', async interaction => {
         return;
     }
 
-    // --- COMANDOS SLASH (Componentes v2) ---
+    // --- COMANDOS SLASH (Estilo Premium) ---
     
     if (interaction.commandName === 'regras') {
         const container = new ContainerBuilder()
             .setAccentColor(COR_BORDA)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 👑 REGRAS DO SERVIDOR\n*Estas são as regras do servidor. Ao entrar no mesmo e participar da comunidade, **você concorda com todas**.*`)
+                new TextDisplayBuilder().setContent(`# 👑 Regras do Servidor\n*Ao participar da comunidade, concordas com todas as regras abaixo.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(
-                    `**📁 1. Arquivos**\nNão nos responsabilizamos por arquivos de terceiros.\n\n` +
-                    `**🤝 2. Comportamento**\nÉ dever de todos manter o respeito com qualquer membro. Proibido racismo, gordofobia, pedofilia, etc.\n\n` +
-                    `**⚠️ 3. Arquivos maliciosos**\nProibido arquivos com gore, pedofilia ou dados de terceiros.\n\n` +
-                    `**📢 4. Divulgação**\nProibida divulgação de serviços sem consentimento da staff.\n\n` +
-                    `**💬 5. Uso dos canais**\nUso correto e sem bagunçar.\n\n` +
-                    `**🚫 6. Hack**\nProibido uso ou apologia a hacks e cheats.\n\n` +
-                    `**🧠 7. Bom senso**\nExigimos respeito total. Punições cabíveis até banimento.`
+                    `### 📁 1. Arquivos\nNão nos responsabilizamos por arquivos de terceiros.\n\n` +
+                    `### 🤝 2. Comportamento\nRespeito total. Proibido racismo, gordofobia, pedofilia, etc.\n\n` +
+                    `### ⚠️ 3. Arquivos maliciosos\nProibido gore, pedofilia ou dados de terceiros.\n\n` +
+                    `### 📢 4. Divulgação\nProibida divulgação sem consentimento da staff.\n\n` +
+                    `### 💬 5. Uso dos canais\nUso correto e sem bagunçar.\n\n` +
+                    `### 🚫 6. Hack\nProibido uso ou apologia a cheats.\n\n` +
+                    `### 🧠 7. Bom senso\nExigimos respeito. Punições até banimento.`
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`*Nox Psycho • Boa estadia!*`));
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Nox Psycho • Boa estadia!`));
 
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'xp') {
         const userXp = xpDB.get(interaction.user.id) || 0;
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(COR_DESTAQUE)
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Níveis\nO teu XP atual: **${userXp} XP**`))
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Sistema de Níveis\nO teu progresso atual: **${userXp} XP**`))
                     .setThumbnailAccessory(interaction.user.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(
-                    '🔴 **/veterano III** 125.000 XP - Silenciar e ensurdecer.\n' +
-                    '🔴 **/veterano II** 85.000 XP - Mover membros de call.\n' +
-                    '🔴 **/veterano I** 60.000 XP - Figurinhas externas.\n\n' +
-                    '🟡 **/mestre III** 40.000 XP - Emojis externos.\n' +
-                    '🟡 **/mestre II** 20.000 XP - Mais 1.0x multiplicador.\n' +
-                    '🟡 **/mestre I** 10.000 XP - Efeitos sonoros.\n\n' +
-                    '🟣 **/aprendiz III** 5.500 XP - Efeitos do Discord.\n' +
-                    '🟣 **/aprendiz II** 2.500 XP - Mais 1.0x multiplicador.\n' +
-                    '🟣 **/aprendiz I** 500 XP - Cor diferente no nome.'
+                    '### 🔴 Veterano\n**III:** 125.000 XP - Silenciar/Ensurdecer.\n**II:** 85.000 XP - Mover membros de call.\n**I:** 60.000 XP - Figurinhas externas.\n\n' +
+                    '### 🟡 Mestre\n**III:** 40.000 XP - Emojis externos.\n**II:** 20.000 XP - Mais 1.0x multiplicador.\n**I:** 10.000 XP - Efeitos sonoros.\n\n' +
+                    '### 🟣 Aprendiz\n**III:** 5.500 XP - Efeitos do Discord.\n**II:** 2.500 XP - Mais 1.0x multiplicador.\n**I:** 500 XP - Cor diferente no nome.'
                 )
-            );
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Ganhe mais XP interagindo no servidor.`));
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'redes') {
         const container = new ContainerBuilder()
             .setAccentColor(COR_BORDA)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# Fica por perto 🤍\nVídeos, lives e um pouco do meu dia a dia.`)
+                new TextDisplayBuilder().setContent(`# Fica por perto 🤍\n*Vídeos, lives e um pouco do meu dia a dia.*`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`Segue as minhas redes e vem fazer parte da comunidade!`)
+            )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setLabel('TikTok').setURL('https://www.tiktok.com/@noxdu7').setStyle(ButtonStyle.Link),
                     new ButtonBuilder().setLabel('Instagram').setURL('https://www.instagram.com/_.rafaeldu7/').setStyle(ButtonStyle.Link)
                 )
-            );
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Obrigado pelo apoio!`));
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'live') {
         const container = new ContainerBuilder()
             .setAccentColor(COR_AVISO)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 🔴 Estamos em Direto!\nA live já começou! Vem conversar e acompanhar.`)
+                new TextDisplayBuilder().setContent(`# 🔴 Estamos em Direto!\n*A live já começou! Vem conversar e acompanhar.*`)
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`A tua presença faz a diferença 🤍`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setLabel('Entrar na Live').setURL('https://www.tiktok.com/@noxdu7/live').setStyle(ButtonStyle.Link)
                 )
             );
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'video') {
         const container = new ContainerBuilder()
             .setAccentColor(COR_BORDA)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 🎬 Vídeo Novo!\nQuem puder ir dar uma força 🙌 Passa por lá, deixa o gosto e diz o que achaste!`)
+                new TextDisplayBuilder().setContent(`# 🎬 Vídeo Novo!\n*Quem puder ir dar uma força 🙌*`)
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`Passa por lá, deixa o teu gosto e diz o que achaste!`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setLabel('Ver Vídeo no TikTok').setURL('https://www.tiktok.com/@noxdu7').setStyle(ButtonStyle.Link)
                 )
-            );
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# Obrigado pelo apoio!`));
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'loja') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(COR_DESTAQUE)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(`# 🎯 Nox Crosshair\n**Adquira seu aim abaixo** ⬇️`)
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`Personaliza o teu foco e melhora o teu desempenho.`)
             )
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji('🛒').setStyle(ButtonStyle.Success)
                 )
             );
-        await interaction.reply({ 
-            components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
-        });
+        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 
     if (interaction.commandName === 'painel-ticket') {
         const container = new ContainerBuilder()
-            .setAccentColor(COR_BORDA)
+            .setAccentColor(COR_DESTAQUE)
+            // .addMediaGalleryComponents(
+            //     new MediaGalleryBuilder().addItems(
+            //         new MediaGalleryItemBuilder().setURL('LINK_DA_TUA_IMAGEM_AQUI')
+            //     )
+            // ) // Descomenta e coloca o link para teres um banner
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento\nSelecione o tipo de ticket abaixo:`)
+                new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento\n*Bem-vindo(a) à nossa central de suporte.*`)
             )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`Para abrir um ticket, seleciona uma das opções abaixo:\n\n🛒 **Vendas:** Dúvidas sobre produtos ou compras.\n🛠️ **Suporte:** Ajuda técnica ou problemas no servidor.`)
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Vendas').setEmoji('🛒').setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
+                    new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Abrir Vendas').setEmoji('🛒').setStyle(ButtonStyle.Primary),
+                    new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Abrir Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
                 )
+            )
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`-# Nox Psycho • Atendimento rápido e seguro.`)
             );
         await interaction.reply({ 
             components: [container],
-            flags: MessageFlags.IsComponentsV2 // Flag obrigatória
+            flags: MessageFlags.IsComponentsV2 
         });
     }
 });
 
 process.on('unhandledRejection', error => {
     console.error('Unhandled promise rejection:', error);
-});
-
-// Correção do aviso de depreciação do evento ready
-client.once('ready', () => {
-    console.log(`✅ Bot online como ${client.user.tag}`);
 });
 
 client.login(process.env.TOKEN);
