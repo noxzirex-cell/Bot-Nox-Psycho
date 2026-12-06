@@ -261,7 +261,7 @@ client.on('interactionCreate', async interaction => {
         if (interaction.commandName === 'painel-ticket') {
             const container = new ContainerBuilder()
                 .setAccentColor(CORES.DISCORD)
-                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('LINK_DO_TEU_GIF_AQUI')))
+                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('https://media.discordapp.net/attachments/1560786047456120832/1562103341935235163/e08b778c6701dd50d351715f1bf3072d.gif?ex=6b16135b&is=6b14c1db&hm=d8ad03fb3d0cb83a4ae665ddf8e0c8bf39e5a0c23600b12b3783b3c6e4069aa4')))
                 .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento`))
                 .addActionRowComponents(new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Vendas').setEmoji('🛒').setStyle(ButtonStyle.Success), 
