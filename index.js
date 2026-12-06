@@ -19,10 +19,22 @@ const config = {
     canalLogsBan: "1567307867466498164",
     canalLogsSaida: "1578648674685161482",
     canalLogsEntrada: "1568353700068597770",
-    canalTranscript: "1568355243824254976"
+    canalTranscript: "1568355243824254976",
+    
+    // --- NOVOS IDs PARA VERIFICAÇÃO E TICKETS ---
+    cargoBase: "1560785907509108787",    // Cargo dado a quem entra
+    cargoVerificado: "COLOQUE_O_ID_DO_CARGO_VERIFICADO_AQUI", // Cargo dado após clicar no botão
+    cargosStaffTicket: [ // Cargos que podem ver os tickets
+        "1568545123590209608",
+        "1567314709164851362",
+        "1563910348459737178",
+        "1567833576760680548",
+        "1567833641055424573",
+        "1567837093223469137",
+        "1567844705646018611"
+    ]
 };
 
-// Paleta de Cores Premium
 const CORES = {
     DISCORD: 0x5865F2,
     VERMELHO: 0xED4245,
@@ -57,6 +69,8 @@ const commands = [
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
     new SlashCommandBuilder().setName('loja').setDescription('Mostra a loja de mira fixa.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
+        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder().setName('painel-verificacao').setDescription('Cria o painel de verificação.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 ].map(cmd => cmd.toJSON());
 
@@ -72,12 +86,21 @@ client.once('clientReady', async () => {
 });
 
 // ==========================================
-// 2. LOGS DE ENTRADA E SAÍDA
+// 2. LOGS DE ENTRADA (DÁ O CARGO BASE) E SAÍDA
 // ==========================================
 client.on('guildMemberAdd', async member => {
+    // 1. Dá o cargo base ao membro
+    try {
+        await member.roles.add(config.cargoBase, 'Cargo base automático ao entrar.');
+    } catch (err) {
+        console.log(`❌ Erro ao dar cargo base a ${member.user.tag}. Verifica se o cargo do bot está acima.`);
+    }
+
+    // 2. Atualiza o contador de voz
     const canalVoz = member.guild.channels.cache.get(config.canalContadorVoz);
     if (canalVoz) canalVoz.setName(`👥 Membros: ${member.guild.memberCount}`).catch(() => {});
 
+    // 3. Log de entrada
     const canalLog = member.guild.channels.cache.get(config.canalLogsEntrada);
     if (canalLog) {
         const container = new ContainerBuilder()
@@ -185,27 +208,60 @@ client.on('messageCreate', async message => {
 });
 
 // ==========================================
-// 4. SISTEMA DE TICKETS E INTERAÇÕES
+// 4. SISTEMA DE TICKETS, VERIFICAÇÃO E INTERAÇÕES
 // ==========================================
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand() && !interaction.isButton()) return;
 
-    // --- SISTEMA DE TICKETS ---
+    // --- SISTEMA DE BOTÕES ---
     if (interaction.isButton()) {
+        
+        // --- VERIFICAÇÃO ---
+        if (interaction.customId === 'verificar_membro') {
+            try {
+                const membro = await interaction.guild.members.fetch(interaction.user.id);
+                
+                // Remove o cargo base
+                await membro.roles.remove(config.cargoBase);
+                // Adiciona o cargo de verificado (se tiveres um)
+                if(config.cargoVerificado !== "COLOQUE_O_ID_DO_CARGO_VERIFICADO_AQUI") {
+                    await membro.roles.add(config.cargoVerificado);
+                }
+
+                await interaction.reply({ content: '✅ Verificação concluída com sucesso! Bem-vindo ao servidor.', ephemeral: true });
+            } catch (err) {
+                console.log('❌ Erro na verificação:', err);
+                await interaction.reply({ content: '❌ Ocorreu um erro ao verificar. Contacta a staff.', ephemeral: true });
+            }
+            return;
+        }
+
+        // --- ABRIR TICKETS ---
         if (interaction.customId === 'abrir_vendas' || interaction.customId === 'abrir_suporte') {
             const isVendas = interaction.customId === 'abrir_vendas';
             const tipo = isVendas ? 'Vendas' : 'Suporte';
             const categoria = isVendas ? config.categoriaVendas : config.categoriaSuporte;
 
+            // Constrói as permissões: @everyone negado, autor permitido, BOT permitido, e a STAFF permitida
+            const permissionOverwrites = [
+                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+                { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
+            ];
+
+            // Adiciona os cargos de staff à lista de permissões
+            config.cargosStaffTicket.forEach(cargoId => {
+                permissionOverwrites.push({
+                    id: cargoId,
+                    allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageMessages]
+                });
+            });
+
             const canalTicket = await interaction.guild.channels.create({
                 name: `🎫-${tipo.toLowerCase()}-${interaction.user.username}`,
                 type: ChannelType.GuildText,
                 parent: categoria,
-                permissionOverwrites: [
-                    { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
-                    { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
-                ]
+                permissionOverwrites: permissionOverwrites
             });
 
             await interaction.reply({ content: `✅ Ticket de ${tipo} aberto! Vá para <#${canalTicket.id}>`, ephemeral: true });
@@ -411,6 +467,31 @@ client.on('interactionCreate', async interaction => {
 
         await interaction.reply({ 
             components: [container],
+            flags: MessageFlags.IsComponentsV2 
+        });
+    }
+
+    if (interaction.commandName === 'painel-verificacao') {
+        const container = new ContainerBuilder()
+            .setAccentColor(CORES.VERDE)
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`# 🛡️ Verificação\n*Bem-vindo(a) ao Nox Psycho!*`)
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`> Para teres acesso total ao servidor, clica no botão abaixo.\n\u200B`)
+            )
+            .addActionRowComponents(
+                new ActionRowBuilder().addComponents(
+                    new ButtonBuilder().setCustomId('verificar_membro').setLabel('Verificar-se').setEmoji('✅').setStyle(ButtonStyle.Success)
+                )
+            )
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`-# Nox Psycho • Segurança em primeiro lugar.`)
+            );
+
+        await interaction.reply({ 
+            components: [container], 
             flags: MessageFlags.IsComponentsV2 
         });
     }
