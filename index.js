@@ -6,7 +6,7 @@ const {
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
     MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder,
-    EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle
+    ModalBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
@@ -294,26 +294,32 @@ client.on('interactionCreate', async interaction => {
         await interaction.editReply({ content: '✅ Ticket criado: <#' + canalTicket.id + '>' });
         try {
             const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
-
             const botoes = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claim:' + interaction.user.id).setLabel('Responsável').setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_resp:' + ticketId).setLabel('Responsável').setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('ticket_painel:' + ticketId).setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('ticket_sair:' + ticketId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
             );
-            const embedTicket = new EmbedBuilder()
-                .setColor(0xF5E400)
-                .setTitle('🎫 TICKET ABERTO')
-                .setDescription(
-                    'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
-                    'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
+            const mensagemTicket = new ContainerBuilder().setAccentColor(0xF5E400)
+                .addSectionComponents(new SectionBuilder()
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                        '**🎫 TICKET ABERTO**\n\n' +
+                        'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
+                        'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
+                    ))
+                    .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
                 )
-                .setThumbnail(imagemServidor)
-                .addFields(
-                    { name: '🗂️ Categoria do Atendimento', value: '```\n' + dados.nome + '\n```', inline: false },
-                    { name: '🆔 ID do Ticket', value: '```\n' + ticketId + '\n```', inline: false },
-                    { name: 'ℹ️ Assunto do Ticket', value: '```\n' + assuntoTicket + '\n```', inline: false }
-                );
-            await canalTicket.send({ embeds: [embedTicket], components: [botoes] });
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                    '**🗂️ Categoria do Atendimento**\n```' + dados.nome + '```\n' +
+                    '**🆔 ID do Ticket**\n```' + ticketId + '```\n' +
+                    '**ℹ️ Assunto do Ticket**\n```' + assuntoTicket + '```'
+                ))
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addActionRowComponents(botoes);
+            await canalTicket.send({
+                components: [mensagemTicket],
+                flags: MessageFlags.IsComponentsV2,
+                allowedMentions: { users: [interaction.user.id] }
+            });
         } catch (error) {
             console.error('Erro ao enviar a mensagem inicial do ticket:', error);
             await interaction.followUp({ content: 'O canal foi criado em ' + canalTicket + ', mas não consegui enviar a mensagem inicial. A equipa deve verificar as permissões do bot.', ephemeral: true });
@@ -385,6 +391,42 @@ client.on('interactionCreate', async interaction => {
                 .setMinLength(3).setMaxLength(500).setRequired(true);
             modal.addComponents(new ActionRowBuilder().addComponents(assunto)); await interaction.showModal(modal); return;
         }
+        if (interaction.customId.startsWith('ticket_resp:')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
+                return;
+            }
+            const componentes = interaction.message.components.map(component => component.toJSON());
+            let botaoEncontrado = false;
+            const atualizarBotao = componente => {
+                if (componente.custom_id === interaction.customId) {
+                    componente.label = 'Responsável: ' + ((interaction.member && interaction.member.displayName) || interaction.user.username);
+                    componente.disabled = true;
+                    botaoEncontrado = true;
+                }
+                if (Array.isArray(componente.components)) componente.components.forEach(atualizarBotao);
+            };
+            componentes.forEach(atualizarBotao);
+            if (!botaoEncontrado) {
+                await interaction.reply({ content: 'Não encontrei o botão de responsável nesta mensagem.', ephemeral: true });
+                return;
+            }
+            await interaction.update({ components: componentes });
+            return;
+        }
+        if (interaction.customId.startsWith('ticket_painel:')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
+                return;
+            }
+            await interaction.reply({ content: 'Painel admin em construção.', ephemeral: true });
+            return;
+        }
+        if (interaction.customId.startsWith('ticket_sair:')) {
+            await interaction.channel.permissionOverwrites.delete(interaction.user.id);
+            await interaction.reply({ content: 'Você saiu do ticket.', ephemeral: true });
+            return;
+        }
         if (interaction.customId === 'ticket_claim' || interaction.customId.startsWith('ticket_claim:')) {
             if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) { await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true }); return; }
             const donoId = interaction.customId.startsWith('ticket_claim:')
@@ -392,7 +434,7 @@ client.on('interactionCreate', async interaction => {
                 : ((interaction.channel.topic || '').match(/ticket-owner:(\d+)/) || [])[1];
             if (!donoId) { await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true }); return; }
             const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável: ' + ((interaction.member && interaction.member.displayName) || interaction.user.username)).setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary).setDisabled(true),
+                new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
             ); await interaction.update({ components: [row] }); return;
