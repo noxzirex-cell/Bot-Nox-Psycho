@@ -5,10 +5,10 @@ const {
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
-    MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder
+    MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder,
+    EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
-const { createCanvas } = require('@napi-rs/canvas');
 
 // ==========================================
 // CONFIGURAÇÕES
@@ -32,6 +32,8 @@ const config = {
 const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
 const COR_SUCESSO = 0x57F287;
+
+const { createCanvas } = require('@napi-rs/canvas');
 
 function criarBannerTicket() {
     const canvas = createCanvas(1200, 200);
@@ -63,21 +65,15 @@ function criarBannerTicket() {
     ctx.save();
     retanguloArredondado(0, 0, 1200, 200, 36);
     ctx.clip();
-
     ctx.strokeStyle = '#171717';
     ctx.lineWidth = 1;
-    for (let x = 30; x < 1200; x += 60) {
-        linha(x, 0, x, 200);
-    }
-    for (let y = 20; y < 200; y += 40) {
-        linha(0, y, 1200, y);
-    }
+    for (let x = 30; x < 1200; x += 60) linha(x, 0, x, 200);
+    for (let y = 20; y < 200; y += 40) linha(0, y, 1200, y);
     ctx.restore();
 
     ctx.fillStyle = '#FFFFFF';
     retanguloArredondado(8, 8, 100, 184, 46);
     ctx.fill();
-
     ctx.strokeStyle = '#090909';
     ctx.lineWidth = 5;
     retanguloArredondado(32, 54, 52, 92, 9);
@@ -107,7 +103,6 @@ function criarBannerTicket() {
     linha(730, 140, 805, 140);
     linha(830, 65, 910, 65);
     linha(870, 65, 870, 140);
-
     return canvas.toBuffer('image/png');
 }
 
@@ -272,60 +267,8 @@ client.on('messageCreate', async message => {
 // 4. INTERAÇÕES E CAPTCHA
 // ==========================================
 client.on('interactionCreate', async interaction => {
-    if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu()) return;
+    if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isModalSubmit()) return;
 
-    if (interaction.isStringSelectMenu() && interaction.customId === 'menu_tickets') {
-        const tiposTicket = {
-            atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte },
-            compra: { nome: 'Realizar Compra', categoria: config.categoriaVendas },
-            suporte: { nome: 'Suporte', categoria: config.categoriaSuporte },
-            parceria: { nome: 'Parceria', categoria: config.categoriaSuporte }
-        };
-        const tipoTicket = tiposTicket[interaction.values[0]];
-
-        if (!tipoTicket) {
-            await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true });
-            return;
-        }
-
-        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
-        const canalTicket = await interaction.guild.channels.create({
-            name: 'ticket-' + interaction.values[0] + '-' + nomeUsuario,
-            type: ChannelType.GuildText,
-            parent: tipoTicket.categoria,
-            permissionOverwrites: [
-                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
-                { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
-            ]
-        });
-
-        await interaction.reply({
-            content: 'Ticket de ' + tipoTicket.nome + ' criado: <#' + canalTicket.id + '>',
-            ephemeral: true
-        });
-
-        const rowFechar = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId('fechar_ticket')
-                .setLabel('Fechar Ticket')
-                .setStyle(ButtonStyle.Secondary)
-        );
-        const ticketContainer = new ContainerBuilder()
-            .setAccentColor(0xFFFFFF)
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    '# TICKET DE ' + tipoTicket.nome.toUpperCase() + '\n' +
-                    'Olá ' + interaction.user + ', descreve a tua solicitação abaixo.\n' +
-                    'A equipa responderá assim que possível.'
-                )
-            )
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addActionRowComponents(rowFechar);
-
-        await canalTicket.send({ components: [ticketContainer], flags: MessageFlags.IsComponentsV2 });
-        return;
-    }
     // --- SISTEMA DE CAPTCHA (VERIFICAÇÃO) ---
     if (interaction.isStringSelectMenu() && interaction.customId === 'captcha_verificacao') {
         const escolha = interaction.values[0];
@@ -351,6 +294,77 @@ client.on('interactionCreate', async interaction => {
         return;
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'menu_tickets') {
+        const tipo = interaction.values[0];
+        const modal = new ModalBuilder()
+            .setCustomId('ticket_subject:' + tipo)
+            .setTitle('Abrir ticket');
+        const assunto = new TextInputBuilder()
+            .setCustomId('assunto_ticket')
+            .setLabel('Qual é o assunto do ticket?')
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('Explica brevemente como podemos ajudar...')
+            .setMinLength(3)
+            .setMaxLength(500)
+            .setRequired(true);
+        modal.addComponents(new ActionRowBuilder().addComponents(assunto));
+        await interaction.showModal(modal);
+        return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket_subject:')) {
+        const tiposTicket = {
+            atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte, emoji: '💬' },
+            compra: { nome: 'Realizar Compra', categoria: config.categoriaVendas, emoji: '🛒' },
+            suporte: { nome: 'Suporte', categoria: config.categoriaSuporte, emoji: '🛠️' },
+            parceria: { nome: 'Parceria', categoria: config.categoriaSuporte, emoji: '🤝' }
+        };
+        const tipo = interaction.customId.slice('ticket_subject:'.length);
+        const dadosTicket = tiposTicket[tipo];
+        if (!dadosTicket) {
+            await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true });
+            return;
+        }
+
+        const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
+        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
+        await interaction.deferReply({ ephemeral: true });
+        const canalTicket = await interaction.guild.channels.create({
+            name: 'ticket-' + tipo + '-' + nomeUsuario,
+            type: ChannelType.GuildText,
+            parent: dadosTicket.categoria,
+            topic: 'ticket-owner:' + interaction.user.id + ';ticket-type:' + tipo,
+            permissionOverwrites: [
+                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+                { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
+            ]
+        });
+
+        const embedTicket = new EmbedBuilder()
+            .setColor(0xDFFF00)
+            .setAuthor({ name: '🎟️ TICKET ABERTO', iconURL: interaction.client.user.displayAvatarURL() })
+            .setDescription(
+                'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
+                'Aqui você poderá falar diretamente com a nossa equipa. Os responsáveis já foram avisados e irão atender-te assim que possível.'
+            )
+            .setThumbnail(interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL())
+            .addFields(
+                { name: '📋 Categoria do Atendimento:', value: dadosTicket.emoji + '  ' + dadosTicket.nome },
+                { name: '🔐 ID do Ticket:', value: '`' + canalTicket.id + '`' },
+                { name: 'ℹ️ Assunto do Ticket:', value: assuntoTicket }
+            )
+            .setFooter({ text: interaction.guild.name });
+
+        const botoesTicket = new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Success),
+            new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+        );
+        await canalTicket.send({ embeds: [embedTicket], components: [botoesTicket] });
+        await interaction.editReply({ content: '✅ Ticket criado: <#' + canalTicket.id + '>' });
+        return;
+    }
     // --- BOTÕES ---
     if (interaction.isButton()) {
         // Botão "Responder" do painel de verificação
@@ -407,48 +421,71 @@ client.on('interactionCreate', async interaction => {
             return;
         }
 
-        // --- SISTEMA DE TICKETS ---
+        // Abertura por painéis antigos: também pede o assunto antes de criar o ticket.
         if (interaction.customId === 'abrir_vendas' || interaction.customId === 'abrir_suporte') {
-            const isVendas = interaction.customId === 'abrir_vendas';
-            const tipo = isVendas ? 'Vendas' : 'Suporte';
-            const categoria = isVendas ? config.categoriaVendas : config.categoriaSuporte;
-
-            const canalTicket = await interaction.guild.channels.create({
-                name: `🎫-${tipo.toLowerCase()}-${interaction.user.username}`,
-                type: ChannelType.GuildText,
-                parent: categoria,
-                permissionOverwrites: [
-                    { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-                    { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
-                    { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
-                ]
-            });
-
-            await interaction.reply({ content: `✅ Ticket de ${tipo} aberto! Vá para <#${canalTicket.id}>`, ephemeral: true });
-            
-            const rowFechar = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('fechar_ticket').setLabel('Fechar Ticket').setStyle(ButtonStyle.Danger).setEmoji('🔒')
-            );
-            
-            const container = new ContainerBuilder()
-                .setAccentColor(COR_INVISIVEL)
-                .addSectionComponents(
-                    new SectionBuilder()
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🎫 Ticket de ${tipo}\n*Olá ${interaction.user}, a equipa foi notificada.*\n\u200B`))
-                        .setThumbnailAccessory(interaction.user.displayAvatarURL({ dynamic: true }))
-                )
-                .addSeparatorComponents(new SeparatorBuilder())
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`> Por favor, descreve a tua dúvida abaixo.\n> Um membro da equipa irá atender-te em breve.\n\u200B`)
-                )
-                .addActionRowComponents(rowFechar)
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`-# Nox Psycho • Suporte Oficial.`)
-                );
-
-            await canalTicket.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+            const tipo = interaction.customId === 'abrir_vendas' ? 'compra' : 'suporte';
+            const modal = new ModalBuilder()
+                .setCustomId('ticket_subject:' + tipo)
+                .setTitle('Abrir ticket');
+            const assunto = new TextInputBuilder()
+                .setCustomId('assunto_ticket')
+                .setLabel('Qual é o assunto do ticket?')
+                .setStyle(TextInputStyle.Paragraph)
+                .setPlaceholder('Explica brevemente como podemos ajudar...')
+                .setMinLength(3)
+                .setMaxLength(500)
+                .setRequired(true);
+            modal.addComponents(new ActionRowBuilder().addComponents(assunto));
+            await interaction.showModal(modal);
+            return;
         }
 
+        if (interaction.customId === 'ticket_claim') {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
+                return;
+            }
+            const dono = interaction.channel.topic && interaction.channel.topic.match(/ticket-owner:(\d+)/);
+            if (!dono) {
+                await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true });
+                return;
+            }
+            const botaoResponsavel = interaction.message.components[0] && interaction.message.components[0].components[0];
+            if (botaoResponsavel && botaoResponsavel.label !== 'Responsável!') {
+                await interaction.reply({ content: 'Este ticket já foi assumido por alguém da equipa.', ephemeral: true });
+                return;
+            }
+            const botoesAtualizados = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Success).setDisabled(true),
+                new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('ticket_leave:' + dono[1]).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+            );
+            await interaction.update({ components: [botoesAtualizados] });
+            return;
+        }
+
+        if (interaction.customId === 'ticket_admin') {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
+                return;
+            }
+            const rowAdmin = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId('fechar_ticket').setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger)
+            );
+            await interaction.reply({ content: 'Painel administrativo do ticket:', components: [rowAdmin], ephemeral: true });
+            return;
+        }
+
+        if (interaction.customId.startsWith('ticket_leave:')) {
+            const donoId = interaction.customId.slice('ticket_leave:'.length);
+            if (interaction.user.id !== donoId) {
+                await interaction.reply({ content: 'Só quem abriu o ticket pode sair por este botão.', ephemeral: true });
+                return;
+            }
+            await interaction.channel.permissionOverwrites.delete(donoId);
+            await interaction.reply({ content: 'Saíste do ticket e já não tens acesso a este canal.', ephemeral: true });
+            return;
+        }
         if (interaction.customId === 'fechar_ticket') {
             await interaction.reply('🔒 A gerar transcript e a fechar o ticket em 3 segundos...');
             try {
@@ -585,22 +622,10 @@ client.on('interactionCreate', async interaction => {
             .setCustomId('menu_tickets')
             .setPlaceholder('Selecione a categoria de atendimento:')
             .addOptions(
-                new StringSelectMenuOptionBuilder()
-                    .setLabel('Atendimento')
-                    .setDescription('Ticket para atendimento, ajuda e dúvidas.')
-                    .setValue('atendimento'),
-                new StringSelectMenuOptionBuilder()
-                    .setLabel('Realizar Compra')
-                    .setDescription('Ticket para adquirir produtos ou serviços.')
-                    .setValue('compra'),
-                new StringSelectMenuOptionBuilder()
-                    .setLabel('Suporte')
-                    .setDescription('Ticket para suporte de clientes e pós-compra.')
-                    .setValue('suporte'),
-                new StringSelectMenuOptionBuilder()
-                    .setLabel('Parceria')
-                    .setDescription('Ticket para solicitar ou fechar parcerias.')
-                    .setValue('parceria')
+                new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento'),
+                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra'),
+                new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte'),
+                new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria')
             );
         const container = new ContainerBuilder()
             .setAccentColor(0xFFFFFF)
@@ -624,9 +649,8 @@ client.on('interactionCreate', async interaction => {
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 
-        const bannerTicket = criarBannerTicket();
         await interaction.reply({
-            files: [{ attachment: bannerTicket, name: 'ticket-banner.png' }],
+            files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }],
             components: [container],
             flags: MessageFlags.IsComponentsV2
         });
