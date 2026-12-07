@@ -195,6 +195,58 @@ client.on('messageCreate', async message => {
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu()) return;
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'menu_tickets') {
+        const tiposTicket = {
+            atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte },
+            compra: { nome: 'Realizar Compra', categoria: config.categoriaVendas },
+            suporte: { nome: 'Suporte', categoria: config.categoriaSuporte },
+            parceria: { nome: 'Parceria', categoria: config.categoriaSuporte }
+        };
+        const tipoTicket = tiposTicket[interaction.values[0]];
+
+        if (!tipoTicket) {
+            await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true });
+            return;
+        }
+
+        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
+        const canalTicket = await interaction.guild.channels.create({
+            name: 'ticket-' + interaction.values[0] + '-' + nomeUsuario,
+            type: ChannelType.GuildText,
+            parent: tipoTicket.categoria,
+            permissionOverwrites: [
+                { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+                { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+                { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] }
+            ]
+        });
+
+        await interaction.reply({
+            content: 'Ticket de ' + tipoTicket.nome + ' criado: <#' + canalTicket.id + '>',
+            ephemeral: true
+        });
+
+        const rowFechar = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId('fechar_ticket')
+                .setLabel('Fechar Ticket')
+                .setStyle(ButtonStyle.Secondary)
+        );
+        const ticketContainer = new ContainerBuilder()
+            .setAccentColor(0xFFFFFF)
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    '# TICKET DE ' + tipoTicket.nome.toUpperCase() + '\n' +
+                    'Olá ' + interaction.user + ', descreve a tua solicitação abaixo.\n' +
+                    'A equipa responderá assim que possível.'
+                )
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addActionRowComponents(rowFechar);
+
+        await canalTicket.send({ components: [ticketContainer], flags: MessageFlags.IsComponentsV2 });
+        return;
+    }
     // --- SISTEMA DE CAPTCHA (VERIFICAÇÃO) ---
     if (interaction.isStringSelectMenu() && interaction.customId === 'captcha_verificacao') {
         const escolha = interaction.values[0];
@@ -450,22 +502,44 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.commandName === 'painel-ticket') {
+        const menu = new StringSelectMenuBuilder()
+            .setCustomId('menu_tickets')
+            .setPlaceholder('Selecione a categoria de atendimento:')
+            .addOptions(
+                new StringSelectMenuOptionBuilder()
+                    .setLabel('Atendimento')
+                    .setDescription('Ticket para atendimento, ajuda e dúvidas.')
+                    .setValue('atendimento'),
+                new StringSelectMenuOptionBuilder()
+                    .setLabel('Realizar Compra')
+                    .setDescription('Ticket para adquirir produtos ou serviços.')
+                    .setValue('compra'),
+                new StringSelectMenuOptionBuilder()
+                    .setLabel('Suporte')
+                    .setDescription('Ticket para suporte de clientes e pós-compra.')
+                    .setValue('suporte'),
+                new StringSelectMenuOptionBuilder()
+                    .setLabel('Parceria')
+                    .setDescription('Ticket para solicitar ou fechar parcerias.')
+                    .setValue('parceria')
+            );
         const container = new ContainerBuilder()
-            .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🎫 Central de Atendimento\nSelecione o tipo de ticket abaixo:`))
-            .addSeparatorComponents(new SeparatorBuilder())
+            .setAccentColor(0xFFFFFF)
             .addTextDisplayComponents(
                 new TextDisplayBuilder().setContent(
-                    `🛒 **Vendas**\n> Dúvidas sobre produtos, preços ou efetuar compras.\n\n` +
-                    `🛠️ **Suporte**\n> Ajuda técnica, problemas no servidor ou denúncias.`
+                    '# CENTRAL DE ATENDIMENTO\n' +
+                    'Bem-vindo à central de suporte da ' + interaction.guild.name + '. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n' +
+                    '### INFORMAÇÕES IMPORTANTES\n' +
+                    '> Não abra tickets sem necessidade.\n' +
+                    '> Evite marcações excessivas.\n' +
+                    '> Explique a sua solicitação com clareza.\n' +
+                    '> Aguarde até que a equipa assuma o atendimento.\n\n' +
+                    '# ━━━━━ TICKET ━━━━━'
                 )
             )
-            .addActionRowComponents(
-                new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('abrir_vendas').setLabel('Abrir Vendas').setEmoji('🛒').setStyle(ButtonStyle.Success), 
-                    new ButtonBuilder().setCustomId('abrir_suporte').setLabel('Abrir Suporte').setEmoji('🛠️').setStyle(ButtonStyle.Primary) 
-                )
-            );
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
+
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
