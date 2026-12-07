@@ -17,7 +17,7 @@ const config = {
     categoriaVendas: "1568308808424489112",
     categoriaSuporte: "1568308808424489112",
     canalContadorVoz: "1567307867466498164",
-    canalLogsBan: "1567307867466498164",
+    canalLogsBan: "1578648674685161482",
     canalLogsSaida: "1568353700068597770",
     canalLogsEntrada: "1568355243824254976",
     canalTranscript: "1562143825298980895",
