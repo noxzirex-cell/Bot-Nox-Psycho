@@ -8,6 +8,7 @@ const {
     MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
+const { createCanvas } = require('@napi-rs/canvas');
 
 // ==========================================
 // CONFIGURAÇÕES
@@ -31,6 +32,70 @@ const config = {
 const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
 const COR_SUCESSO = 0x57F287;
+
+function criarBannerTicket() {
+    const canvas = createCanvas(1200, 200);
+    const ctx = canvas.getContext('2d');
+
+    function retanguloArredondado(x, y, largura, altura, raio) {
+        ctx.beginPath();
+        ctx.moveTo(x + raio, y);
+        ctx.lineTo(x + largura - raio, y);
+        ctx.quadraticCurveTo(x + largura, y, x + largura, y + raio);
+        ctx.lineTo(x + largura, y + altura - raio);
+        ctx.quadraticCurveTo(x + largura, y + altura, x + largura - raio, y + altura);
+        ctx.lineTo(x + raio, y + altura);
+        ctx.quadraticCurveTo(x, y + altura, x, y + altura - raio);
+        ctx.lineTo(x, y + raio);
+        ctx.quadraticCurveTo(x, y, x + raio, y);
+        ctx.closePath();
+    }
+
+    ctx.fillStyle = '#090909';
+    ctx.fillRect(0, 0, 1200, 200);
+    ctx.save();
+    retanguloArredondado(0, 0, 1200, 200, 36);
+    ctx.clip();
+
+    ctx.strokeStyle = '#171717';
+    ctx.lineWidth = 1;
+    for (let x = 30; x < 1200; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 200);
+        ctx.stroke();
+    }
+    for (let y = 20; y < 200; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1200, y);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#FFFFFF';
+    retanguloArredondado(8, 8, 100, 184, 46);
+    ctx.fill();
+
+    ctx.strokeStyle = '#090909';
+    ctx.lineWidth = 5;
+    retanguloArredondado(32, 54, 52, 92, 9);
+    ctx.stroke();
+    ctx.setLineDash([6, 7]);
+    ctx.beginPath();
+    ctx.moveTo(58, 65);
+    ctx.lineTo(58, 135);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 106px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TICKET', 650, 102);
+
+    return canvas.toBuffer('image/png');
+}
 
 const spamMap = new Map();
 const xpDB = new Map();
@@ -533,14 +598,24 @@ client.on('interactionCreate', async interaction => {
                     '> Não abra tickets sem necessidade.\n' +
                     '> Evite marcações excessivas.\n' +
                     '> Explique a sua solicitação com clareza.\n' +
-                    '> Aguarde até que a equipa assuma o atendimento.\n\n' +
-                    '# ━━━━━ TICKET ━━━━━'
+                    '> Aguarde até que a equipa assuma o atendimento.'
+                )
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addMediaGalleryComponents(
+                new MediaGalleryBuilder().addItems(
+                    new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 
-        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        const bannerTicket = criarBannerTicket();
+        await interaction.reply({
+            files: [{ attachment: bannerTicket, name: 'ticket-banner.png' }],
+            components: [container],
+            flags: MessageFlags.IsComponentsV2
+        });
     }
 });
 
@@ -549,3 +624,4 @@ process.on('unhandledRejection', error => {
 });
 
 client.login(process.env.TOKEN);
+
