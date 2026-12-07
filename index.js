@@ -51,6 +51,13 @@ function criarBannerTicket() {
         ctx.closePath();
     }
 
+    function linha(x1, y1, x2, y2) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+
     ctx.fillStyle = '#090909';
     ctx.fillRect(0, 0, 1200, 200);
     ctx.save();
@@ -60,16 +67,10 @@ function criarBannerTicket() {
     ctx.strokeStyle = '#171717';
     ctx.lineWidth = 1;
     for (let x = 30; x < 1200; x += 60) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 200);
-        ctx.stroke();
+        linha(x, 0, x, 200);
     }
     for (let y = 20; y < 200; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(1200, y);
-        ctx.stroke();
+        linha(0, y, 1200, y);
     }
     ctx.restore();
 
@@ -82,17 +83,30 @@ function criarBannerTicket() {
     retanguloArredondado(32, 54, 52, 92, 9);
     ctx.stroke();
     ctx.setLineDash([6, 7]);
-    ctx.beginPath();
-    ctx.moveTo(58, 65);
-    ctx.lineTo(58, 135);
-    ctx.stroke();
+    linha(58, 65, 58, 135);
     ctx.setLineDash([]);
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 106px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('TICKET', 650, 102);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 16;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    linha(350, 65, 430, 65);
+    linha(390, 65, 390, 140);
+    linha(455, 65, 505, 65);
+    linha(480, 65, 480, 140);
+    linha(455, 140, 505, 140);
+    linha(535, 65, 535, 140);
+    linha(535, 65, 610, 65);
+    linha(535, 140, 610, 140);
+    linha(635, 65, 635, 140);
+    linha(635, 102, 705, 65);
+    linha(635, 102, 705, 140);
+    linha(730, 65, 730, 140);
+    linha(730, 65, 805, 65);
+    linha(730, 102, 795, 102);
+    linha(730, 140, 805, 140);
+    linha(830, 65, 910, 65);
+    linha(870, 65, 870, 140);
 
     return canvas.toBuffer('image/png');
 }
@@ -624,4 +638,3 @@ process.on('unhandledRejection', error => {
 });
 
 client.login(process.env.TOKEN);
-
