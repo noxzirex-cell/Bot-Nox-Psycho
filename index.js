@@ -1,4 +1,4 @@
-require('dotenv').config();
+successfully downloaded text file (SHA: ae6193704cea7a6d877c2a0879eb8c8cfa8a40da)require('dotenv').config();
 const { 
     Client, GatewayIntentBits, Partials, REST, Routes, 
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
@@ -255,13 +255,14 @@ client.on('interactionCreate', async interaction => {
         const dados = tipos[tipo];
         if (!dados) { await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true }); return; }
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
-        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
+        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
+        const prefixoCanal = tipo === 'compra' ? 'vendas' : 'suporte';
         const ticketId = require('crypto').randomBytes(5).toString('hex').toUpperCase();
         await interaction.deferReply({ ephemeral: true });
         let canalTicket;
         try {
             canalTicket = await interaction.guild.channels.create({
-                name: 'ticket-' + tipo + '-' + nomeUsuario,
+                name: prefixoCanal + '-' + nomeUsuario,
                 type: ChannelType.GuildText,
                 parent: dados.categoria,
                 topic: 'Ticket ' + ticketId + ' • ' + dados.nome,
@@ -289,7 +290,7 @@ client.on('interactionCreate', async interaction => {
                 .setColor(0xFFFFFF)
                 .setTitle('TICKET ABERTO')
                 .setDescription(
-                    'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
+                    'Olá <@' + interaction.user.id + '>, seja bem-vindo ao seu ticket.\n\n' +
                     'Aqui você poderá falar diretamente com a nossa equipa. Os responsáveis pelo seu atendimento irão esclarecer as suas dúvidas assim que possível.'
                 )
                 .setThumbnail(imagemServidor)
@@ -549,3 +550,6 @@ process.on('unhandledRejection', error => {
 });
 
 client.login(process.env.TOKEN);
+
+
+{"content":[{"text":"successfully downloaded text file (SHA: ae6193704cea7a6d877c2a0879eb8c8cfa8a40da)","type":"text"},{"resource":{"mimeType":"text/plain; charset=utf-8","uri":"repo://noxzirex-cell/Bot-Nox-Psycho/sha/ed6973c01179d3e4148a954608070a15a6b67e0a/contents/index.js"},"type":"resource"}]}
