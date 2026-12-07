@@ -299,7 +299,7 @@ client.on('interactionCreate', async interaction => {
                 new ButtonBuilder().setCustomId('ticket_painel:' + ticketId).setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_sair:' + ticketId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
             );
-            const mensagemTicket = new ContainerBuilder().setAccentColor(0xF5E400)
+            const mensagemTicket = new ContainerBuilder().setAccentColor(0xFFFFFF)
                 .addSectionComponents(new SectionBuilder()
                     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                         '**🎫 TICKET ABERTO**\n\n' +
