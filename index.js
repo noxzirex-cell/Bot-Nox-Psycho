@@ -294,23 +294,24 @@ client.on('interactionCreate', async interaction => {
         await interaction.editReply({ content: '✅ Ticket criado: <#' + canalTicket.id + '>' });
         try {
             const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+
             const botoes = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claim:' + interaction.user.id).setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('ticket_claim:' + interaction.user.id).setLabel('Responsável').setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
             );
             const embedTicket = new EmbedBuilder()
-                .setColor(0xFFFFFF)
-                .setAuthor({ name: 'TICKET ABERTO', iconURL: interaction.client.user.displayAvatarURL() })
-                .setThumbnail(imagemServidor)
+                .setColor(0xF5E400)
+                .setTitle('🎫 TICKET ABERTO')
                 .setDescription(
                     'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
                     'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
                 )
+                .setThumbnail(imagemServidor)
                 .addFields(
-                    { name: 'Categoria do Atendimento:', value: '```\n' + dados.emoji + '  ' + dados.nome + '\n```' },
-                    { name: 'ID do Ticket:', value: '```\n' + ticketId + '\n```' },
-                    { name: 'Assunto do Ticket:', value: '```\n' + assuntoTicket + '\n```' }
+                    { name: '🗂️ Categoria do Atendimento', value: '```\n' + dados.nome + '\n```', inline: false },
+                    { name: '🆔 ID do Ticket', value: '```\n' + ticketId + '\n```', inline: false },
+                    { name: 'ℹ️ Assunto do Ticket', value: '```\n' + assuntoTicket + '\n```', inline: false }
                 );
             await canalTicket.send({ embeds: [embedTicket], components: [botoes] });
         } catch (error) {
@@ -391,9 +392,9 @@ client.on('interactionCreate', async interaction => {
                 : ((interaction.channel.topic || '').match(/ticket-owner:(\d+)/) || [])[1];
             if (!donoId) { await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true }); return; }
             const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
+                new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável: ' + ((interaction.member && interaction.member.displayName) || interaction.user.username)).setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary).setDisabled(true),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
             ); await interaction.update({ components: [row] }); return;
         }
         if (interaction.customId === 'ticket_admin') {
