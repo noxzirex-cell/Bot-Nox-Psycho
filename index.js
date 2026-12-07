@@ -297,7 +297,7 @@ client.on('interactionCreate', async interaction => {
             const botoes = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('ticket_claim:' + interaction.user.id).setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
             );
             const embedTicket = new EmbedBuilder()
                 .setColor(0xFFFFFF)
@@ -393,7 +393,7 @@ client.on('interactionCreate', async interaction => {
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
             ); await interaction.update({ components: [row] }); return;
         }
         if (interaction.customId === 'ticket_admin') {
