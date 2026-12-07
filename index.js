@@ -13,17 +13,17 @@ const discordTranscripts = require('discord-html-transcripts');
 // CONFIGURAÇÕES
 // ==========================================
 const config = {
-    canalBan: "1566206192823312404",
+    canalBan: "1578648674685161482",
     categoriaVendas: "1568308808424489112",
     categoriaSuporte: "1568308808424489112",
-    canalContadorVoz: "1568304762653380711",
+    canalContadorVoz: "1567307867466498164",
     canalLogsBan: "1567307867466498164",
-    canalLogsSaida: "1578648674685161482",
-    canalLogsEntrada: "1568353700068597770",
-    canalTranscript: "1568355243824254976",
+    canalLogsSaida: "1568353700068597770",
+    canalLogsEntrada: "1568355243824254976",
+    canalTranscript: "1562143825298980895",
     
     // SISTEMA DE VERIFICAÇÃO
-    canalVerificacao: "1579121292324380712", // Canal onde o painel será enviado
+    canalVerificacao: "1579091089250582618", // Canal onde o painel será enviado
     cargoNaoVerificado: "1579121292324380712", // Cargo que a pessoa recebe ao entrar (restrito)
     cargoVerificado: "1560785907509108787" // Cargo que a pessoa recebe ao passar no captcha
 };
