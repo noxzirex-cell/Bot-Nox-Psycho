@@ -6,7 +6,7 @@ const {
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
     MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder,
-    EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle
+    ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
@@ -270,32 +270,48 @@ client.on('interactionCreate', async interaction => {
         if (!dados) { await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true }); return; }
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
         const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
+        const ticketId = require('crypto').randomBytes(5).toString('hex').toUpperCase();
         await interaction.deferReply({ ephemeral: true });
         const canalTicket = await interaction.guild.channels.create({
             name: 'ticket-' + tipo + '-' + nomeUsuario, type: ChannelType.GuildText, parent: dados.categoria,
-            topic: 'ticket-owner:' + interaction.user.id + ';ticket-type:' + tipo,
+            topic: 'ticket-owner:' + interaction.user.id + ';ticket-type:' + tipo + ';ticket-id:' + ticketId,
             permissionOverwrites: [
                 { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
                 { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
                 { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
             ]
         });
-        const embedTicket = new EmbedBuilder().setColor(0xDFFF00)
-            .setAuthor({ name: '🎟️ TICKET ABERTO', iconURL: interaction.client.user.displayAvatarURL() })
-            .setDescription('Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
-                'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.')
-            .setThumbnail(interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL())
-            .addFields(
-                { name: '📋 Categoria do Atendimento:', value: dados.emoji + '  ' + dados.nome },
-                { name: '🔐 ID do Ticket:', value: '`' + canalTicket.id + '`' },
-                { name: 'ℹ️ Assunto do Ticket:', value: assuntoTicket }
-            ).setFooter({ text: interaction.guild.name });
+        const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
         const botoes = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
         );
-        await canalTicket.send({ embeds: [embedTicket], components: [botoes] });
+        const mensagemTicket = new ContainerBuilder().setAccentColor(0xFFFFFF)
+            .addSectionComponents(new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                    '## TICKET ABERTO\nOlá ' + interaction.user + ', seja bem-vindo ao seu ticket.'
+                ))
+                .setThumbnailAccessory(imagemServidor)
+            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
+            ))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                '**Categoria do Atendimento:**\n```\n' + dados.emoji + '  ' + dados.nome + '\n```'
+            ))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                '**ID do Ticket:**\n```\n' + ticketId + '\n```'
+            ))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                '**Assunto do Ticket:**\n```\n' + assuntoTicket + '\n```'
+            ))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addActionRowComponents(botoes);
+        await canalTicket.send({ components: [mensagemTicket], flags: MessageFlags.IsComponentsV2 });
         await interaction.editReply({ content: '✅ Ticket criado: <#' + canalTicket.id + '>' });
         return;
     }
