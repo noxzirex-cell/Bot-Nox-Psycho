@@ -46,20 +46,18 @@ function criarBannerTicket() {
         ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
     }
     function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-    ctx.fillStyle = '#090909'; ctx.fillRect(0, 0, 1200, 200); ctx.save();
-    rounded(0, 0, 1200, 200, 36); ctx.clip(); ctx.strokeStyle = '#171717'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#090909'; ctx.fillRect(0, 0, 1200, 200); ctx.save(); rounded(0, 0, 1200, 200, 36); ctx.clip();
+    ctx.strokeStyle = '#171717'; ctx.lineWidth = 1;
     for (let x = 30; x < 1200; x += 60) line(x, 0, x, 200);
     for (let y = 20; y < 200; y += 40) line(0, y, 1200, y);
     ctx.restore(); ctx.fillStyle = '#FFFFFF'; rounded(8, 8, 100, 184, 46); ctx.fill();
     ctx.strokeStyle = '#090909'; ctx.lineWidth = 5; rounded(32, 54, 52, 92, 9); ctx.stroke();
     ctx.setLineDash([6, 7]); line(58, 65, 58, 135); ctx.setLineDash([]);
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 16; ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    line(350, 65, 430, 65); line(390, 65, 390, 140);
-    line(455, 65, 505, 65); line(480, 65, 480, 140); line(455, 140, 505, 140);
-    line(535, 65, 535, 140); line(535, 65, 610, 65); line(535, 140, 610, 140);
-    line(635, 65, 635, 140); line(635, 102, 705, 65); line(635, 102, 705, 140);
-    line(730, 65, 730, 140); line(730, 65, 805, 65); line(730, 102, 795, 102); line(730, 140, 805, 140);
-    line(830, 65, 910, 65); line(870, 65, 870, 140);
+    line(350,65,430,65); line(390,65,390,140); line(455,65,505,65); line(480,65,480,140); line(455,140,505,140);
+    line(535,65,535,140); line(535,65,610,65); line(535,140,610,140); line(635,65,635,140);
+    line(635,102,705,65); line(635,102,705,140); line(730,65,730,140); line(730,65,805,65);
+    line(730,102,795,102); line(730,140,805,140); line(830,65,910,65); line(870,65,870,140);
     return canvas.toBuffer('image/png');
 }
 
@@ -260,7 +258,6 @@ client.on('interactionCreate', async interaction => {
         await interaction.showModal(modal);
         return;
     }
-
     if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket_subject:')) {
         const tipos = {
             atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte, emoji: '💬' },
@@ -270,17 +267,12 @@ client.on('interactionCreate', async interaction => {
         };
         const tipo = interaction.customId.slice('ticket_subject:'.length);
         const dados = tipos[tipo];
-        if (!dados) {
-            await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true });
-            return;
-        }
+        if (!dados) { await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true }); return; }
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
         const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
         await interaction.deferReply({ ephemeral: true });
         const canalTicket = await interaction.guild.channels.create({
-            name: 'ticket-' + tipo + '-' + nomeUsuario,
-            type: ChannelType.GuildText,
-            parent: dados.categoria,
+            name: 'ticket-' + tipo + '-' + nomeUsuario, type: ChannelType.GuildText, parent: dados.categoria,
             topic: 'ticket-owner:' + interaction.user.id + ';ticket-type:' + tipo,
             permissionOverwrites: [
                 { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -288,22 +280,18 @@ client.on('interactionCreate', async interaction => {
                 { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }
             ]
         });
-        const embedTicket = new EmbedBuilder()
-            .setColor(0xDFFF00)
+        const embedTicket = new EmbedBuilder().setColor(0xDFFF00)
             .setAuthor({ name: '🎟️ TICKET ABERTO', iconURL: interaction.client.user.displayAvatarURL() })
-            .setDescription(
-                'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
-                'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
-            )
+            .setDescription('Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
+                'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.')
             .setThumbnail(interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL())
             .addFields(
                 { name: '📋 Categoria do Atendimento:', value: dados.emoji + '  ' + dados.nome },
                 { name: '🔐 ID do Ticket:', value: '`' + canalTicket.id + '`' },
                 { name: 'ℹ️ Assunto do Ticket:', value: assuntoTicket }
-            )
-            .setFooter({ text: interaction.guild.name });
+            ).setFooter({ text: interaction.guild.name });
         const botoes = new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Success),
+            new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
         );
@@ -373,53 +361,30 @@ client.on('interactionCreate', async interaction => {
             const assunto = new TextInputBuilder().setCustomId('assunto_ticket').setLabel('Qual é o assunto do ticket?')
                 .setStyle(TextInputStyle.Paragraph).setPlaceholder('Explica brevemente como podemos ajudar...')
                 .setMinLength(3).setMaxLength(500).setRequired(true);
-            modal.addComponents(new ActionRowBuilder().addComponents(assunto));
-            await interaction.showModal(modal);
-            return;
+            modal.addComponents(new ActionRowBuilder().addComponents(assunto)); await interaction.showModal(modal); return;
         }
         if (interaction.customId === 'ticket_claim') {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
-                await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
-                return;
-            }
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) { await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true }); return; }
             const dono = interaction.channel.topic && interaction.channel.topic.match(/ticket-owner:(\d+)/);
-            if (!dono) {
-                await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true });
-                return;
-            }
+            if (!dono) { await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true }); return; }
             const botao = interaction.message.components[0] && interaction.message.components[0].components[0];
-            if (botao && botao.label !== 'Responsável!') {
-                await interaction.reply({ content: 'Este ticket já foi assumido por alguém da equipa.', ephemeral: true });
-                return;
-            }
+            if (botao && botao.label !== 'Responsável!') { await interaction.reply({ content: 'Este ticket já foi assumido por alguém da equipa.', ephemeral: true }); return; }
             const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Success).setDisabled(true),
+                new ButtonBuilder().setCustomId('ticket_claim').setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_leave:' + dono[1]).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
-            );
-            await interaction.update({ components: [row] });
-            return;
+            ); await interaction.update({ components: [row] }); return;
         }
         if (interaction.customId === 'ticket_admin') {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
-                await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
-                return;
-            }
-            const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('fechar_ticket').setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger)
-            );
-            await interaction.reply({ content: 'Painel administrativo do ticket:', components: [row], ephemeral: true });
-            return;
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) { await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true }); return; }
+            const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('fechar_ticket').setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger));
+            await interaction.reply({ content: 'Painel administrativo do ticket:', components: [row], ephemeral: true }); return;
         }
         if (interaction.customId.startsWith('ticket_leave:')) {
             const donoId = interaction.customId.slice('ticket_leave:'.length);
-            if (interaction.user.id !== donoId) {
-                await interaction.reply({ content: 'Só quem abriu o ticket pode sair por este botão.', ephemeral: true });
-                return;
-            }
+            if (interaction.user.id !== donoId) { await interaction.reply({ content: 'Só quem abriu o ticket pode sair por este botão.', ephemeral: true }); return; }
             await interaction.channel.permissionOverwrites.delete(donoId);
-            await interaction.reply({ content: 'Saíste do ticket e já não tens acesso a este canal.', ephemeral: true });
-            return;
+            await interaction.reply({ content: 'Saíste do ticket e já não tens acesso a este canal.', ephemeral: true }); return;
         }        if (interaction.customId === 'fechar_ticket') {
             await interaction.reply('🔒 A gerar transcript e a fechar o ticket em 3 segundos...');
             try {
@@ -561,22 +526,14 @@ client.on('interactionCreate', async interaction => {
             );
         const container = new ContainerBuilder().setAccentColor(0xFFFFFF)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                '# CENTRAL DE ATENDIMENTO\n' +
-                'Bem-vindo à central de suporte da ' + interaction.guild.name + '. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n' +
-                '### INFORMAÇÕES IMPORTANTES\n' +
-                '> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.'
+                '# CENTRAL DE ATENDIMENTO\nBem-vindo à central de suporte da ' + interaction.guild.name + '. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n' +
+                '### INFORMAÇÕES IMPORTANTES\n> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.'
             ))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-                new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')
-            ))
+            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')))
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
-        await interaction.reply({
-            files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }],
-            components: [container],
-            flags: MessageFlags.IsComponentsV2
-        });
+        await interaction.reply({ files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }], components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
 
