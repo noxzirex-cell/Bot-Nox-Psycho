@@ -1,19 +1,33 @@
-successfully downloaded text file (SHA: ae6193704cea7a6d877c2a0879eb8c8cfa8a40da)require('dotenv').config();
+require('dotenv').config();
 const { 
     Client, GatewayIntentBits, Partials, REST, Routes, 
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
-    ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
+    ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
     MessageFlags, StringSelectMenuBuilder, StringSelectMenuOptionBuilder,
-    ModalBuilder, TextInputBuilder, TextInputStyle
+    EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
 
 // ==========================================
 // CONFIGURAÇÕES
 // ==========================================
-const config = require('./config.json');
+const config = {
+    canalBan: "1578648674685161482",
+    categoriaVendas: "1568308808424489112",
+    categoriaSuporte: "1568308808424489112",
+    canalContadorVoz: "1567307867466498164",
+    canalLogsBan: "1578648674685161482",
+    canalLogsSaida: "1568353700068597770",
+    canalLogsEntrada: "1568355243824254976",
+    canalTranscript: "1562143825298980895",
+    
+    // SISTEMA DE VERIFICAÇÃO
+    canalVerificacao: "1579091089250582618", // Canal onde o painel será enviado
+    cargoNaoVerificado: "1579121292324380712", // Cargo que a pessoa recebe ao entrar (restrito)
+    cargoVerificado: "1560785907509108787" // Cargo que a pessoa recebe ao passar no captcha
+};
 
 const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
@@ -255,14 +269,13 @@ client.on('interactionCreate', async interaction => {
         const dados = tipos[tipo];
         if (!dados) { await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true }); return; }
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
-        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
-        const prefixoCanal = tipo === 'compra' ? 'vendas' : 'suporte';
+        const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
         const ticketId = require('crypto').randomBytes(5).toString('hex').toUpperCase();
         await interaction.deferReply({ ephemeral: true });
         let canalTicket;
         try {
             canalTicket = await interaction.guild.channels.create({
-                name: prefixoCanal + '-' + nomeUsuario,
+                name: 'ticket-' + tipo + '-' + nomeUsuario,
                 type: ChannelType.GuildText,
                 parent: dados.categoria,
                 topic: 'Ticket ' + ticketId + ' • ' + dados.nome,
@@ -284,20 +297,20 @@ client.on('interactionCreate', async interaction => {
             const botoes = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('ticket_claim:' + interaction.user.id).setLabel('Responsável!').setEmoji('🖐️').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + interaction.user.id).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
             );
             const embedTicket = new EmbedBuilder()
                 .setColor(0xFFFFFF)
-                .setTitle('TICKET ABERTO')
-                .setDescription(
-                    'Olá <@' + interaction.user.id + '>, seja bem-vindo ao seu ticket.\n\n' +
-                    'Aqui você poderá falar diretamente com a nossa equipa. Os responsáveis pelo seu atendimento irão esclarecer as suas dúvidas assim que possível.'
-                )
+                .setAuthor({ name: 'TICKET ABERTO', iconURL: interaction.client.user.displayAvatarURL() })
                 .setThumbnail(imagemServidor)
+                .setDescription(
+                    'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
+                    'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
+                )
                 .addFields(
-                    { name: 'Categoria do Atendimento', value: dados.emoji + ' ' + dados.nome },
-                    { name: 'ID do Ticket', value: ticketId },
-                    { name: 'Assunto do Ticket', value: assuntoTicket }
+                    { name: 'Categoria do Atendimento:', value: '```\n' + dados.emoji + '  ' + dados.nome + '\n```' },
+                    { name: 'ID do Ticket:', value: '```\n' + ticketId + '\n```' },
+                    { name: 'Assunto do Ticket:', value: '```\n' + assuntoTicket + '\n```' }
                 );
             await canalTicket.send({ embeds: [embedTicket], components: [botoes] });
         } catch (error) {
@@ -380,7 +393,7 @@ client.on('interactionCreate', async interaction => {
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
                 new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('↪️').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🔄').setStyle(ButtonStyle.Secondary)
             ); await interaction.update({ components: [row] }); return;
         }
         if (interaction.customId === 'ticket_admin') {
@@ -550,6 +563,3 @@ process.on('unhandledRejection', error => {
 });
 
 client.login(process.env.TOKEN);
-
-
-{"content":[{"text":"successfully downloaded text file (SHA: ae6193704cea7a6d877c2a0879eb8c8cfa8a40da)","type":"text"},{"resource":{"mimeType":"text/plain; charset=utf-8","uri":"repo://noxzirex-cell/Bot-Nox-Psycho/sha/ed6973c01179d3e4148a954608070a15a6b67e0a/contents/index.js"},"type":"resource"}]}
