@@ -33,6 +33,11 @@ const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
 const COR_SUCESSO = 0x57F287;
 
+// EMOJIS PERSONALIZADOS (o bot tem de estar no servidor onde foram criados)
+const EMOJI_ID = '<:Identificao:1579565527108689980>';
+const EMOJI_CATEGORIA = '<:Categoria:1579564654534074510>';
+const EMOJI_INFORMACAO = '<:Informao:1579601214507589762>';
+
 const { createCanvas } = require('@napi-rs/canvas');
 
 function criarBannerTicket() {
@@ -61,6 +66,50 @@ function criarBannerTicket() {
     return canvas.toBuffer('image/png');
 }
 
+// ==========================================
+// CAPTCHA — imagem gerada pelo próprio bot
+// ==========================================
+function criarImagemCaptcha(codigo) {
+    const largura = 500, altura = 150;
+    const canvas = createCanvas(largura, altura);
+    const ctx = canvas.getContext('2d');
+
+    // Fundo escuro
+    ctx.fillStyle = '#2B2D31';
+    ctx.fillRect(0, 0, largura, altura);
+
+    // Código branco, centrado (formato: E6P GUJ)
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 72px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(codigo, largura / 2, altura / 2 + 4);
+
+    // Risco por cima do código
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(55, altura / 2 + 22);
+    ctx.lineTo(largura - 55, altura / 2 - 24);
+    ctx.stroke();
+
+    return canvas.toBuffer('image/png');
+}
+
+function gerarCodigoCaptcha() {
+    const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let codigo = '';
+    for (let i = 0; i < 7; i++) {
+        if (i === 3) codigo += ' '; // formato: XXX XXX
+        else codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
+    }
+    return codigo;
+}
+
+const CAPTCHA_TTL_MS = 10 * 60 * 1000; // 10 minutos
+const captchaDB = new Map(); // userId -> { codigo, expiraEm }
+
 const spamMap = new Map();
 const xpDB = new Map();
 
@@ -88,6 +137,8 @@ const commands = [
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     new SlashCommandBuilder().setName('painel-verificacao').setDescription('Envia o painel de verificação para o canal.')
+        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder().setName('painel-ban').setDescription('Envia o painel de aviso do canal de banimentos.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 ].map(cmd => cmd.toJSON());
 
@@ -124,7 +175,7 @@ client.on('guildMemberAdd', async member => {
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Seja bem-vindo!`));
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${member.id}\` • Seja bem-vindo!`));
         await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
@@ -143,7 +194,7 @@ client.on('guildMemberRemove', async member => {
                     .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
             )
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${member.id}\` • Até à próxima.`));
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${member.id}\` • Até à próxima.`));
         await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
     }
 });
@@ -171,7 +222,7 @@ client.on('messageCreate', async message => {
                                 .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                         )
                         .addSeparatorComponents(new SeparatorBuilder())
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${message.author.id}\` • Ação Automática.`));
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${message.author.id}\` • Ação Automática.`));
                     await logBan.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
                 }
             }
@@ -205,7 +256,7 @@ client.on('messageCreate', async message => {
                             .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
                     )
                     .addSeparatorComponents(new SeparatorBuilder())
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ID: \`${userId}\` • Ação Automática.`));
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${userId}\` • Ação Automática.`));
                 await logBan.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             }
             spamMap.delete(userId);
@@ -226,13 +277,21 @@ client.on('interactionCreate', async interaction => {
 
     // --- SISTEMA DE CAPTCHA (VERIFICAÇÃO) ---
     if (interaction.isStringSelectMenu() && interaction.customId === 'captcha_verificacao') {
-        const escolha = interaction.values[0];
-        // Extrai o código correto do texto escondido no componente
-        const codigoCorreto = interaction.message.components[0].components[1].content.match(/```([\s\S]*?)```/)[1].trim();
+        const desafio = captchaDB.get(interaction.user.id);
 
-        if (escolha === codigoCorreto) {
+        // Desafio inexistente ou expirado (10 minutos)
+        if (!desafio || desafio.expiraEm < Date.now()) {
+            captchaDB.delete(interaction.user.id);
+            await interaction.reply({ content: '⏰ **Este desafio expirou.** Volta ao painel de verificação e clica outra vez em **Responder** para gerar um novo código.', ephemeral: true });
+            return;
+        }
+
+        const escolha = interaction.values[0];
+
+        if (escolha === desafio.codigo) {
+            captchaDB.delete(interaction.user.id);
             try {
-                if (config.cargoNaoVerificado && config.cargoNaoVerificado !== config.canalVerificacao) {
+                if (config.cargoNaoVerificado) {
                     await interaction.member.roles.remove(config.cargoNaoVerificado).catch(() => {});
                 }
                 await interaction.member.roles.add(config.cargoVerificado).catch(() => {});
@@ -244,7 +303,7 @@ client.on('interactionCreate', async interaction => {
                 await interaction.reply({ content: '❌ Erro ao tentar verificar-te. Contacta a staff.', ephemeral: true });
             }
         } else {
-            await interaction.reply({ content: '❌ **Código incorreto!** Tenta novamente.', ephemeral: true });
+            await interaction.reply({ content: '❌ **Código incorreto!** Tenta outra vez.', ephemeral: true });
         }
         return;
     }
@@ -309,9 +368,9 @@ client.on('interactionCreate', async interaction => {
                     .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
                 )
                 .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                    '**🗂️ Categoria do Atendimento**\n```' + dados.nome + '```\n' +
-                    '**🆔 ID do Ticket**\n```' + ticketId + '```\n' +
-                    '**ℹ️ Assunto do Ticket**\n```' + assuntoTicket + '```'
+                    `${EMOJI_CATEGORIA} **Categoria do Atendimento**\n\`\`\`${dados.nome}\`\`\`\n` +
+                    `${EMOJI_ID} **ID do Ticket**\n\`\`\`${ticketId}\`\`\`\n` +
+                    `${EMOJI_INFORMACAO} **Assunto do Ticket**\n\`\`\`${assuntoTicket}\`\`\``
                 ))
                 .addSeparatorComponents(new SeparatorBuilder())
                 .addActionRowComponents(botoes);
@@ -331,20 +390,13 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isButton()) {
         // Botão "Responder" do painel de verificação
         if (interaction.customId === 'iniciar_desafio') {
-            const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-            let codigo = '';
-            for (let i = 0; i < 6; i++) {
-                if (i === 3) codigo += '-';
-                codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
-            }
+            const codigo = gerarCodigoCaptcha();
+            // A resposta certa fica guardada pelo bot durante 10 minutos (nunca aparece na mensagem)
+            captchaDB.set(interaction.user.id, { codigo, expiraEm: Date.now() + CAPTCHA_TTL_MS });
 
             const opcoes = [codigo];
             while (opcoes.length < 5) {
-                let fake = '';
-                for (let i = 0; i < 7; i++) {
-                    if (i === 3) fake += '-';
-                    else fake += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
-                }
+                const fake = gerarCodigoCaptcha();
                 if (!opcoes.includes(fake)) opcoes.push(fake);
             }
             opcoes.sort(() => Math.random() - 0.5);
@@ -356,29 +408,24 @@ client.on('interactionCreate', async interaction => {
                     opcoes.map(opt => new StringSelectMenuOptionBuilder().setLabel(opt).setValue(opt))
                 );
 
-            const imagemURL = `https://api.dub.sh/captcha?text=${encodeURIComponent(codigo)}&color=ffffff&background=2b2d31`;
-
             const container = new ContainerBuilder()
                 .setAccentColor(COR_INVISIVEL)
                 .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`# ⚠️ Desafio de Segurança\n**${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`)
-                )
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`\`\`\`${codigo}\`\`\``) // Código escondido para o sistema ler
+                    new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`)
                 )
                 .addMediaGalleryComponents(
                     new MediaGalleryBuilder().addItems(
-                        new MediaGalleryItemBuilder().setURL(imagemURL)
+                        new MediaGalleryItemBuilder().setURL('attachment://captcha.png')
                     )
                 )
                 .addActionRowComponents(
                     new ActionRowBuilder().addComponents(menu)
                 );
 
-            await interaction.reply({ 
+            await interaction.reply({
+                files: [{ attachment: criarImagemCaptcha(codigo), name: 'captcha.png' }],
                 components: [container],
-                flags: MessageFlags.IsComponentsV2,
-                ephemeral: true 
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
             });
             return;
         }
@@ -469,7 +516,7 @@ client.on('interactionCreate', async interaction => {
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é humano respondendo a um **DESAFIO** de segurança.`)
+                new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`)
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(
@@ -488,6 +535,39 @@ client.on('interactionCreate', async interaction => {
             );
 
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
+    }
+
+    if (interaction.commandName === 'painel-ban') {
+        const icone = interaction.guild?.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+        const container = new ContainerBuilder()
+            .setAccentColor(COR_ERRO)
+            .addSectionComponents(
+                new SectionBuilder()
+                    .addTextDisplayComponents(
+                        new TextDisplayBuilder().setContent(
+                            `# NÃO MANDE MENSAGEM AQUI\nCanal criado para banir contas com grab.\n\n` +
+                            `**NÃO MANDE MENSAGEM AQUI** Caso mande, tomará punições indesejadas.\n\u200B`
+                        )
+                    )
+                    .setThumbnailAccessory(icone)
+            );
+
+        // Envia para o canal configurado em canalBan; se não existir, usa o canal atual
+        let canalAlvo = interaction.channel;
+        if (config.canalBan) {
+            const canalConfigurado = interaction.guild.channels.cache.get(config.canalBan)
+                || await interaction.guild.channels.fetch(config.canalBan).catch(() => null);
+            if (canalConfigurado && canalConfigurado.isTextBased()) canalAlvo = canalConfigurado;
+        }
+
+        try {
+            await canalAlvo.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+            await interaction.reply({ content: `✅ Painel de banimento enviado para ${canalAlvo}.`, ephemeral: true });
+        } catch (error) {
+            console.error('❌ Erro ao enviar o painel de banimento:', error);
+            await interaction.reply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot no canal.', ephemeral: true });
+        }
         return;
     }
 
@@ -591,7 +671,8 @@ client.on('interactionCreate', async interaction => {
         const container = new ContainerBuilder().setAccentColor(0xFFFFFF)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 '# CENTRAL DE ATENDIMENTO\nBem-vindo à central de suporte da ' + interaction.guild.name + '. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n' +
-                '### INFORMAÇÕES IMPORTANTES\n> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.'
+                `### ${EMOJI_INFORMACAO} INFORMAÇÕES IMPORTANTES\n` +
+                '> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.'
             ))
             .addSeparatorComponents(new SeparatorBuilder())
             .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')))
