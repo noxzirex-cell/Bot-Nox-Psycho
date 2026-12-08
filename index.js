@@ -9,6 +9,7 @@ const {
     ModalBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder
 } = require('discord.js');
 const discordTranscripts = require('discord-html-transcripts');
+const { createCanvas } = require('@napi-rs/canvas');
 
 // ==========================================
 // CONFIGURAÇÕES
@@ -23,22 +24,19 @@ const config = {
     canalLogsEntrada: "1568355243824254976",
     canalTranscript: "1562143825298980895",
     
-    // SISTEMA DE VERIFICAÇÃO
-    canalVerificacao: "1579091089250582618", // Canal onde o painel será enviado
-    cargoNaoVerificado: "1579121292324380712", // Cargo que a pessoa recebe ao entrar (restrito)
-    cargoVerificado: "1560785907509108787" // Cargo que a pessoa recebe ao passar no captcha
+    canalVerificacao: "1579091089250582618",
+    cargoNaoVerificado: "1579121292324380712",
+    cargoVerificado: "1560785907509108787"
 };
 
 const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
 const COR_SUCESSO = 0x57F287;
 
-// EMOJIS PERSONALIZADOS (o bot tem de estar no servidor onde foram criados)
 const EMOJI_ID = '<:Identificao:1579565527108689980>';
 const EMOJI_CATEGORIA = '<:Categoria:1579564654534074510>';
 const EMOJI_INFORMACAO = '<:Informao:1579601214507589762>';
-
-const { createCanvas } = require('@napi-rs/canvas');
+const EMOJI_TICKET = '<:Ticket:1579599086502551637>';
 
 function criarBannerTicket() {
     const canvas = createCanvas(1200, 200);
@@ -66,26 +64,17 @@ function criarBannerTicket() {
     return canvas.toBuffer('image/png');
 }
 
-// ==========================================
-// CAPTCHA — imagem gerada pelo próprio bot
-// ==========================================
 function criarImagemCaptcha(codigo) {
     const largura = 500, altura = 150;
     const canvas = createCanvas(largura, altura);
     const ctx = canvas.getContext('2d');
-
-    // Fundo escuro
     ctx.fillStyle = '#2B2D31';
     ctx.fillRect(0, 0, largura, altura);
-
-    // Código branco, centrado (formato: E6P GUJ)
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 72px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(codigo, largura / 2, altura / 2 + 4);
-
-    // Risco por cima do código
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
@@ -93,7 +82,6 @@ function criarImagemCaptcha(codigo) {
     ctx.moveTo(55, altura / 2 + 22);
     ctx.lineTo(largura - 55, altura / 2 - 24);
     ctx.stroke();
-
     return canvas.toBuffer('image/png');
 }
 
@@ -101,15 +89,14 @@ function gerarCodigoCaptcha() {
     const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let codigo = '';
     for (let i = 0; i < 7; i++) {
-        if (i === 3) codigo += ' '; // formato: XXX XXX
+        if (i === 3) codigo += ' ';
         else codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
     }
     return codigo;
 }
 
-const CAPTCHA_TTL_MS = 10 * 60 * 1000; // 10 minutos
-const captchaDB = new Map(); // userId -> { codigo, expiraEm }
-
+const CAPTCHA_TTL_MS = 10 * 60 * 1000;
+const captchaDB = new Map();
 const spamMap = new Map();
 const xpDB = new Map();
 
@@ -124,9 +111,6 @@ const client = new Client({
     partials: [Partials.Channel, Partials.Message, Partials.GuildMember]
 });
 
-// ==========================================
-// 1. REGISTRO DE COMANDOS SLASH
-// ==========================================
 const commands = [
     new SlashCommandBuilder().setName('regras').setDescription('Mostra as regras do servidor.'),
     new SlashCommandBuilder().setName('xp').setDescription('Mostra o seu XP atual.'),
@@ -154,14 +138,13 @@ client.once('clientReady', async () => {
 });
 
 // ==========================================
-// 2. ENTRADA DE MEMBROS
+// ENTRADA / SAÍDA DE MEMBROS
 // ==========================================
 client.on('guildMemberAdd', async member => {
     const canalVoz = member.guild.channels.cache.get(config.canalContadorVoz);
     if (canalVoz) canalVoz.setName(`👥 Membros: ${member.guild.memberCount}`).catch(() => {});
 
-    // Dá o cargo inicial (Não Verificado)
-    if (config.cargoNaoVerificado && config.cargoNaoVerificado !== config.canalVerificacao) {
+    if (config.cargoNaoVerificado) {
         await member.roles.add(config.cargoNaoVerificado).catch(() => {});
     }
 
@@ -200,7 +183,7 @@ client.on('guildMemberRemove', async member => {
 });
 
 // ==========================================
-// 3. MODERAÇÃO E XP
+// MENSAGENS (ANTI-SPAM + AUTO-BAN + XP)
 // ==========================================
 client.on('messageCreate', async message => {
     if (message.author.bot || !message.guild) return;
@@ -230,7 +213,6 @@ client.on('messageCreate', async message => {
         return;
     }
 
-    // Anti-Spam
     const userId = message.author.id;
     const agora = Date.now();
     const userData = spamMap.get(userId) || { timestamps: [] };
@@ -243,7 +225,6 @@ client.on('messageCreate', async message => {
             const msgs = await message.channel.messages.fetch({ limit: 10 });
             const msgsParaApagar = msgs.filter(m => m.author.id === userId && agora - m.createdTimestamp < 5000);
             await message.channel.bulkDelete(msgsParaApagar, true).catch(() => {});
-            
             await membro.timeout(10 * 60 * 1000, 'Spam detectado.').catch(() => {});
             
             const logBan = message.guild.channels.cache.get(config.canalLogsBan);
@@ -270,37 +251,28 @@ client.on('messageCreate', async message => {
 });
 
 // ==========================================
-// 4. INTERAÇÕES E CAPTCHA
+// INTERAÇÕES
 // ==========================================
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand() && !interaction.isButton() && !interaction.isStringSelectMenu() && !interaction.isModalSubmit()) return;
 
-    // --- SISTEMA DE CAPTCHA (VERIFICAÇÃO) ---
+    // ========== CAPTCHA ==========
     if (interaction.isStringSelectMenu() && interaction.customId === 'captcha_verificacao') {
         const desafio = captchaDB.get(interaction.user.id);
-
-        // Desafio inexistente ou expirado (10 minutos)
         if (!desafio || desafio.expiraEm < Date.now()) {
             captchaDB.delete(interaction.user.id);
-            await interaction.reply({ content: '⏰ **Este desafio expirou.** Volta ao painel de verificação e clica outra vez em **Responder** para gerar um novo código.', ephemeral: true });
-            return;
+            return interaction.reply({ content: '⏰ **Este desafio expirou.** Volta ao painel e clica outra vez em **Responder**.', ephemeral: true });
         }
 
-        const escolha = interaction.values[0];
-
-        if (escolha === desafio.codigo) {
+        if (interaction.values[0] === desafio.codigo) {
             captchaDB.delete(interaction.user.id);
             try {
-                if (config.cargoNaoVerificado) {
-                    await interaction.member.roles.remove(config.cargoNaoVerificado).catch(() => {});
-                }
+                if (config.cargoNaoVerificado) await interaction.member.roles.remove(config.cargoNaoVerificado).catch(() => {});
                 await interaction.member.roles.add(config.cargoVerificado).catch(() => {});
-
                 await interaction.reply({ content: '✅ **Verificação concluída com sucesso!** Bem-vindo(a) ao servidor.', ephemeral: true });
                 setTimeout(() => interaction.message.delete().catch(() => {}), 2000);
-            } catch (error) {
-                console.error(error);
-                await interaction.reply({ content: '❌ Erro ao tentar verificar-te. Contacta a staff.', ephemeral: true });
+            } catch {
+                await interaction.reply({ content: '❌ Erro ao verificar. Contacta a staff.', ephemeral: true });
             }
         } else {
             await interaction.reply({ content: '❌ **Código incorreto!** Tenta outra vez.', ephemeral: true });
@@ -308,15 +280,22 @@ client.on('interactionCreate', async interaction => {
         return;
     }
 
+    // ========== MODAL DO ASSUNTO DO TICKET ==========
     if (interaction.isStringSelectMenu() && interaction.customId === 'menu_tickets') {
         const modal = new ModalBuilder().setCustomId('ticket_subject:' + interaction.values[0]).setTitle('Abrir ticket');
-        const assunto = new TextInputBuilder().setCustomId('assunto_ticket').setLabel('Qual é o assunto do ticket?')
-            .setStyle(TextInputStyle.Paragraph).setPlaceholder('Explica brevemente como podemos ajudar...')
-            .setMinLength(3).setMaxLength(500).setRequired(true);
+        const assunto = new TextInputBuilder()
+            .setCustomId('assunto_ticket')
+            .setLabel('Qual é o assunto do ticket?')
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('Explica brevemente como podemos ajudar...')
+            .setMinLength(3)
+            .setMaxLength(500)
+            .setRequired(true);
         modal.addComponents(new ActionRowBuilder().addComponents(assunto));
         await interaction.showModal(modal);
         return;
     }
+
     if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket_subject:')) {
         const tipos = {
             atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte, emoji: '💬' },
@@ -326,18 +305,21 @@ client.on('interactionCreate', async interaction => {
         };
         const tipo = interaction.customId.slice('ticket_subject:'.length);
         const dados = tipos[tipo];
-        if (!dados) { await interaction.reply({ content: 'Categoria de ticket inválida.', ephemeral: true }); return; }
+        if (!dados) return interaction.reply({ content: 'Categoria inválida.', ephemeral: true });
+
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
         const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
         const ticketId = require('crypto').randomBytes(5).toString('hex').toUpperCase();
+
         await interaction.deferReply({ ephemeral: true });
+
         let canalTicket;
         try {
             canalTicket = await interaction.guild.channels.create({
-                name: 'ticket-' + tipo + '-' + nomeUsuario,
+                name: `ticket-${tipo}-${nomeUsuario}`,
                 type: ChannelType.GuildText,
                 parent: dados.categoria,
-                topic: 'Ticket ' + ticketId + ' • ' + dados.nome,
+                topic: `Ticket ${ticketId} • ${dados.nome}`,
                 permissionOverwrites: [
                     { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
                     { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
@@ -345,53 +327,89 @@ client.on('interactionCreate', async interaction => {
                 ]
             });
         } catch (error) {
-            console.error('Erro ao criar o canal do ticket:', error);
-            await interaction.editReply({ content: 'Não consegui criar o canal do ticket. Verifica as permissões e a categoria configurada.' });
+            console.error(error);
+            return interaction.editReply({ content: 'Não consegui criar o canal do ticket. Verifica as permissões e a categoria.' });
+        }
+
+        await interaction.editReply({ content: `✅ Ticket criado: <#${canalTicket.id}>` });
+
+        const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+        const botoes = new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('ticket_resp:' + ticketId).setLabel('Responsável').setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('ticket_painel:' + ticketId).setLabel('Painel Admin').setEmoji(EMOJI_TICKET).setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId('ticket_sair:' + ticketId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
+        );
+
+        const mensagemTicket = new ContainerBuilder().setAccentColor(0xFFFFFF)
+            .addSectionComponents(new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                    `**${EMOJI_TICKET} TICKET ABERTO**\n\n` +
+                    `Olá ${interaction.user}, seja bem-vindo ao seu ticket.\n\n` +
+                    `Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.`
+                ))
+                .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
+            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `${EMOJI_CATEGORIA} **Categoria do Atendimento**\n\`${dados.nome}\`\n` +
+                `${EMOJI_ID} **ID do Ticket**\n\`${ticketId}\`\n` +
+                `${EMOJI_INFORMACAO} **Assunto do Ticket**\n\`${assuntoTicket}\``
+            ))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addActionRowComponents(botoes);
+
+        await canalTicket.send({
+            components: [mensagemTicket],
+            flags: MessageFlags.IsComponentsV2,
+            allowedMentions: { users: [interaction.user.id] }
+        });
+        return;
+    }
+
+    // ========== MODAIS DO PAINEL ADMIN ==========
+    if (interaction.isModalSubmit()) {
+        if (interaction.customId.startsWith('modal_add:')) {
+            const userId = interaction.fields.getTextInputValue('user_id').trim();
+            try {
+                await interaction.channel.permissionOverwrites.edit(userId, {
+                    ViewChannel: true, SendMessages: true, ReadMessageHistory: true
+                });
+                await interaction.reply({ content: `✅ Membro <@${userId}> adicionado ao ticket.`, ephemeral: true });
+            } catch {
+                await interaction.reply({ content: '❌ Não consegui adicionar. Verifica o ID.', ephemeral: true });
+            }
             return;
         }
 
-        await interaction.editReply({ content: '✅ Ticket criado: <#' + canalTicket.id + '>' });
-        try {
-            const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
-            const botoes = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_resp:' + ticketId).setLabel('Responsável').setEmoji('🧑‍💼').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_painel:' + ticketId).setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_sair:' + ticketId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
-            );
-            const mensagemTicket = new ContainerBuilder().setAccentColor(0xFFFFFF)
-                .addSectionComponents(new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                        '**🎫 TICKET ABERTO**\n\n' +
-                        'Olá ' + interaction.user + ', seja bem-vindo ao seu ticket.\n\n' +
-                        'Aqui você poderá falar diretamente com a nossa equipa, os responsáveis pelo seu atendimento já estão cientes da sua abertura e irão esclarecer todas as suas dúvidas o mais rápido possível. Basta aguardar que logo você será atendido.'
-                    ))
-                    .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
-                )
-                .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                    `${EMOJI_CATEGORIA} **Categoria do Atendimento**\n\`\`\`${dados.nome}\`\`\`\n` +
-                    `${EMOJI_ID} **ID do Ticket**\n\`\`\`${ticketId}\`\`\`\n` +
-                    `${EMOJI_INFORMACAO} **Assunto do Ticket**\n\`\`\`${assuntoTicket}\`\`\``
-                ))
-                .addSeparatorComponents(new SeparatorBuilder())
-                .addActionRowComponents(botoes);
-            await canalTicket.send({
-                components: [mensagemTicket],
-                flags: MessageFlags.IsComponentsV2,
-                allowedMentions: { users: [interaction.user.id] }
-            });
-        } catch (error) {
-            console.error('Erro ao enviar a mensagem inicial do ticket:', error);
-            await interaction.followUp({ content: 'O canal foi criado em ' + canalTicket + ', mas não consegui enviar a mensagem inicial. A equipa deve verificar as permissões do bot.', ephemeral: true });
+        if (interaction.customId.startsWith('modal_remove:')) {
+            const userId = interaction.fields.getTextInputValue('user_id').trim();
+            try {
+                await interaction.channel.permissionOverwrites.delete(userId);
+                await interaction.reply({ content: `✅ Membro <@${userId}> removido do ticket.`, ephemeral: true });
+            } catch {
+                await interaction.reply({ content: '❌ Não consegui remover o membro.', ephemeral: true });
+            }
             return;
         }
-        return;
+
+        if (interaction.customId.startsWith('modal_rename:')) {
+            let novoNome = interaction.fields.getTextInputValue('novo_nome')
+                .toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+            if (!novoNome) return interaction.reply({ content: '❌ Nome inválido.', ephemeral: true });
+            try {
+                await interaction.channel.setName(novoNome);
+                await interaction.reply({ content: `✅ Canal renomeado para \`${novoNome}\`.`, ephemeral: true });
+            } catch {
+                await interaction.reply({ content: '❌ Não consegui renomear o canal.', ephemeral: true });
+            }
+            return;
+        }
     }
-    // --- BOTÕES ---
+
+    // ========== BOTÕES ==========
     if (interaction.isButton()) {
-        // Botão "Responder" do painel de verificação
+        // Captcha
         if (interaction.customId === 'iniciar_desafio') {
             const codigo = gerarCodigoCaptcha();
-            // A resposta certa fica guardada pelo bot durante 10 minutos (nunca aparece na mensagem)
             captchaDB.set(interaction.user.id, { codigo, expiraEm: Date.now() + CAPTCHA_TTL_MS });
 
             const opcoes = [codigo];
@@ -404,23 +422,13 @@ client.on('interactionCreate', async interaction => {
             const menu = new StringSelectMenuBuilder()
                 .setCustomId('captcha_verificacao')
                 .setPlaceholder('Selecione a opção correta...')
-                .addOptions(
-                    opcoes.map(opt => new StringSelectMenuOptionBuilder().setLabel(opt).setValue(opt))
-                );
+                .addOptions(opcoes.map(opt => new StringSelectMenuOptionBuilder().setLabel(opt).setValue(opt)));
 
             const container = new ContainerBuilder()
                 .setAccentColor(COR_INVISIVEL)
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`)
-                )
-                .addMediaGalleryComponents(
-                    new MediaGalleryBuilder().addItems(
-                        new MediaGalleryItemBuilder().setURL('attachment://captcha.png')
-                    )
-                )
-                .addActionRowComponents(
-                    new ActionRowBuilder().addComponents(menu)
-                );
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`))
+                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://captcha.png')))
+                .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 
             await interaction.reply({
                 files: [{ attachment: criarImagemCaptcha(codigo), name: 'captcha.png' }],
@@ -430,110 +438,151 @@ client.on('interactionCreate', async interaction => {
             return;
         }
 
-        if (interaction.customId === 'abrir_vendas' || interaction.customId === 'abrir_suporte') {
-            const tipo = interaction.customId === 'abrir_vendas' ? 'compra' : 'suporte';
-            const modal = new ModalBuilder().setCustomId('ticket_subject:' + tipo).setTitle('Abrir ticket');
-            const assunto = new TextInputBuilder().setCustomId('assunto_ticket').setLabel('Qual é o assunto do ticket?')
-                .setStyle(TextInputStyle.Paragraph).setPlaceholder('Explica brevemente como podemos ajudar...')
-                .setMinLength(3).setMaxLength(500).setRequired(true);
-            modal.addComponents(new ActionRowBuilder().addComponents(assunto)); await interaction.showModal(modal); return;
+        // Painel Admin
+        if (interaction.customId.startsWith('ticket_painel:')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                return interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
+            }
+
+            const ticketId = interaction.customId.split(':')[1];
+            const row1 = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId(`fechar_ticket:${ticketId}`).setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+                new ButtonBuilder().setCustomId(`transcript:${ticketId}`).setLabel('Gerar Transcript').setEmoji('📄').setStyle(ButtonStyle.Secondary)
+            );
+            const row2 = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId(`add_member:${ticketId}`).setLabel('Adicionar Membro').setEmoji('➕').setStyle(ButtonStyle.Success),
+                new ButtonBuilder().setCustomId(`remove_member:${ticketId}`).setLabel('Remover Membro').setEmoji('➖').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId(`rename_ticket:${ticketId}`).setLabel('Renomear').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
+            );
+
+            await interaction.reply({
+                content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:',
+                components: [row1, row2],
+                ephemeral: true
+            });
+            return;
         }
+
+        // Fechar Ticket
+        if (interaction.customId.startsWith('fechar_ticket:')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                return interaction.reply({ content: 'Sem permissão.', ephemeral: true });
+            }
+            await interaction.reply({ content: '🔒 A gerar transcript e a fechar o ticket...', ephemeral: true });
+            try {
+                const transcript = await discordTranscripts.createTranscript(interaction.channel, {
+                    limit: -1,
+                    fileName: `transcript-${interaction.channel.name}.html`,
+                    returnType: 'attachment'
+                });
+                const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
+                if (canalTrans) {
+                    await canalTrans.send({
+                        content: `📄 Transcript do ticket **${interaction.channel.name}** (fechado por ${interaction.user.tag})`,
+                        files: [transcript]
+                    });
+                }
+                setTimeout(() => interaction.channel.delete().catch(() => {}), 3000);
+            } catch (err) {
+                console.error(err);
+                interaction.channel.delete().catch(() => {});
+            }
+            return;
+        }
+
+        // Transcript sem fechar
+        if (interaction.customId.startsWith('transcript:')) {
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
+                return interaction.reply({ content: 'Sem permissão.', ephemeral: true });
+            }
+            await interaction.deferReply({ ephemeral: true });
+            try {
+                const transcript = await discordTranscripts.createTranscript(interaction.channel, {
+                    limit: -1,
+                    fileName: `transcript-${interaction.channel.name}.html`,
+                    returnType: 'attachment'
+                });
+                const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
+                if (canalTrans) {
+                    await canalTrans.send({
+                        content: `📄 Transcript do ticket **${interaction.channel.name}** (gerado por ${interaction.user.tag})`,
+                        files: [transcript]
+                    });
+                }
+                await interaction.editReply({ content: '✅ Transcript gerado e enviado no canal de logs.' });
+            } catch {
+                await interaction.editReply({ content: '❌ Erro ao gerar o transcript.' });
+            }
+            return;
+        }
+
+        // Adicionar / Remover / Renomear (modais)
+        if (interaction.customId.startsWith('add_member:')) {
+            const modal = new ModalBuilder().setCustomId(`modal_add:${interaction.customId.split(':')[1]}`).setTitle('Adicionar membro');
+            const input = new TextInputBuilder().setCustomId('user_id').setLabel('ID do usuário').setStyle(TextInputStyle.Short).setPlaceholder('Cola o ID aqui').setRequired(true);
+            modal.addComponents(new ActionRowBuilder().addComponents(input));
+            await interaction.showModal(modal);
+            return;
+        }
+        if (interaction.customId.startsWith('remove_member:')) {
+            const modal = new ModalBuilder().setCustomId(`modal_remove:${interaction.customId.split(':')[1]}`).setTitle('Remover membro');
+            const input = new TextInputBuilder().setCustomId('user_id').setLabel('ID do usuário').setStyle(TextInputStyle.Short).setPlaceholder('Cola o ID aqui').setRequired(true);
+            modal.addComponents(new ActionRowBuilder().addComponents(input));
+            await interaction.showModal(modal);
+            return;
+        }
+        if (interaction.customId.startsWith('rename_ticket:')) {
+            const modal = new ModalBuilder().setCustomId(`modal_rename:${interaction.customId.split(':')[1]}`).setTitle('Renomear ticket');
+            const input = new TextInputBuilder().setCustomId('novo_nome').setLabel('Novo nome do canal').setStyle(TextInputStyle.Short).setPlaceholder('ticket-exemplo').setRequired(true);
+            modal.addComponents(new ActionRowBuilder().addComponents(input));
+            await interaction.showModal(modal);
+            return;
+        }
+
+        // Responsável
         if (interaction.customId.startsWith('ticket_resp:')) {
             if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
-                await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
-                return;
+                return interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
             }
-            const componentes = interaction.message.components.map(component => component.toJSON());
-            let botaoEncontrado = false;
-            const atualizarBotao = componente => {
-                if (componente.custom_id === interaction.customId) {
-                    componente.label = 'Responsável: ' + ((interaction.member && interaction.member.displayName) || interaction.user.username);
-                    componente.disabled = true;
-                    botaoEncontrado = true;
+            const componentes = interaction.message.components.map(c => c.toJSON());
+            const atualizar = comp => {
+                if (comp.custom_id === interaction.customId) {
+                    comp.label = 'Responsável: ' + (interaction.member?.displayName || interaction.user.username);
+                    comp.disabled = true;
                 }
-                if (Array.isArray(componente.components)) componente.components.forEach(atualizarBotao);
+                if (Array.isArray(comp.components)) comp.components.forEach(atualizar);
             };
-            componentes.forEach(atualizarBotao);
-            if (!botaoEncontrado) {
-                await interaction.reply({ content: 'Não encontrei o botão de responsável nesta mensagem.', ephemeral: true });
-                return;
-            }
+            componentes.forEach(atualizar);
             await interaction.update({ components: componentes });
             return;
         }
-        if (interaction.customId.startsWith('ticket_painel:')) {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
-                await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
-                return;
-            }
-            await interaction.reply({ content: 'Painel admin em construção.', ephemeral: true });
-            return;
-        }
+
+        // Sair do ticket
         if (interaction.customId.startsWith('ticket_sair:')) {
             await interaction.channel.permissionOverwrites.delete(interaction.user.id);
             await interaction.reply({ content: 'Você saiu do ticket.', ephemeral: true });
             return;
         }
-        if (interaction.customId === 'ticket_claim' || interaction.customId.startsWith('ticket_claim:')) {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) { await interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true }); return; }
-            const donoId = interaction.customId.startsWith('ticket_claim:')
-                ? interaction.customId.slice('ticket_claim:'.length)
-                : ((interaction.channel.topic || '').match(/ticket-owner:(\d+)/) || [])[1];
-            if (!donoId) { await interaction.reply({ content: 'Não foi possível identificar o dono deste ticket.', ephemeral: true }); return; }
-            const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setCustomId('ticket_claimed:' + donoId).setLabel('Responsável! ' + (interaction.user.globalName || interaction.user.username)).setEmoji('🖐️').setStyle(ButtonStyle.Secondary).setDisabled(true),
-                new ButtonBuilder().setCustomId('ticket_admin').setLabel('Painel Admin').setEmoji('💻').setStyle(ButtonStyle.Secondary),
-                new ButtonBuilder().setCustomId('ticket_leave:' + donoId).setLabel('Sair do Ticket').setEmoji('🚪').setStyle(ButtonStyle.Secondary)
-            ); await interaction.update({ components: [row] }); return;
-        }
-        if (interaction.customId === 'ticket_admin') {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) { await interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true }); return; }
-            const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('fechar_ticket').setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger));
-            await interaction.reply({ content: 'Painel administrativo do ticket:', components: [row], ephemeral: true }); return;
-        }
-        if (interaction.customId.startsWith('ticket_leave:')) {
-            const donoId = interaction.customId.slice('ticket_leave:'.length);
-            if (interaction.user.id !== donoId) { await interaction.reply({ content: 'Só quem abriu o ticket pode sair por este botão.', ephemeral: true }); return; }
-            await interaction.channel.permissionOverwrites.delete(donoId);
-            await interaction.reply({ content: 'Saíste do ticket e já não tens acesso a este canal.', ephemeral: true }); return;
-        }        if (interaction.customId === 'fechar_ticket') {
-            await interaction.reply('🔒 A gerar transcript e a fechar o ticket em 3 segundos...');
-            try {
-                const transcript = await discordTranscripts.createTranscript(interaction.channel, { limit: -1, fileName: `transcript-${interaction.channel.name}.html`, returnType: 'attachment' });
-                const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
-                if (canalTrans) await canalTrans.send({ content: `📄 Transcript do ticket **${interaction.channel.name}** (Fechado por ${interaction.user.tag})`, files: [transcript] });
-                setTimeout(() => interaction.channel.delete().catch(() => {}), 3000);
-            } catch (err) {
-                console.log('❌ Erro ao gerar transcript:', err);
-                interaction.channel.delete().catch(() => {});
-            }
-        }
-        return;
     }
 
-    // --- COMANDOS SLASH ---
+    // ========== COMANDOS SLASH ==========
     if (interaction.commandName === 'painel-verificacao') {
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`)
-            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    `**Atenção!**\n` +
-                    `> • Você tem **10 MINUTOS** para responder esse desafio corretamente;\n` +
-                    `> • Preste atenção no desafio, se errar será kickado do servidor;\n` +
-                    `> • Você não precisa em momento algum vincular sua conta para responder o desafio;\n\u200B`
-                )
-            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `**Atenção!**\n` +
+                `> • Você tem **10 MINUTOS** para responder esse desafio corretamente;\n` +
+                `> • Preste atenção no desafio, se errar será kickado do servidor;\n` +
+                `> • Você não precisa em momento algum vincular sua conta para responder o desafio;\n\u200B`
+            ))
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId('iniciar_desafio').setLabel('Responder').setEmoji('✅').setStyle(ButtonStyle.Primary),
                     new ButtonBuilder().setLabel('Porque responder a esse desafio?').setURL('https://discord.com').setStyle(ButtonStyle.Secondary)
                 )
             );
-
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
         return;
     }
@@ -544,29 +593,24 @@ client.on('interactionCreate', async interaction => {
             .setAccentColor(COR_ERRO)
             .addSectionComponents(
                 new SectionBuilder()
-                    .addTextDisplayComponents(
-                        new TextDisplayBuilder().setContent(
-                            `# NÃO MANDE MENSAGEM AQUI\nCanal criado para banir contas com grab.\n\n` +
-                            `**NÃO MANDE MENSAGEM AQUI** Caso mande, tomará punições indesejadas.\n\u200B`
-                        )
-                    )
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                        `# NÃO MANDE MENSAGEM AQUI\nCanal criado para banir contas com grab.\n\n` +
+                        `**NÃO MANDE MENSAGEM AQUI** Caso mande, tomará punições indesejadas.\n\u200B`
+                    ))
                     .setThumbnailAccessory(icone)
             );
 
-        // Envia para o canal configurado em canalBan; se não existir, usa o canal atual
         let canalAlvo = interaction.channel;
         if (config.canalBan) {
-            const canalConfigurado = interaction.guild.channels.cache.get(config.canalBan)
-                || await interaction.guild.channels.fetch(config.canalBan).catch(() => null);
-            if (canalConfigurado && canalConfigurado.isTextBased()) canalAlvo = canalConfigurado;
+            const canalConfigurado = interaction.guild.channels.cache.get(config.canalBan) || await interaction.guild.channels.fetch(config.canalBan).catch(() => null);
+            if (canalConfigurado?.isTextBased()) canalAlvo = canalConfigurado;
         }
 
         try {
             await canalAlvo.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             await interaction.reply({ content: `✅ Painel de banimento enviado para ${canalAlvo}.`, ephemeral: true });
-        } catch (error) {
-            console.error('❌ Erro ao enviar o painel de banimento:', error);
-            await interaction.reply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot no canal.', ephemeral: true });
+        } catch {
+            await interaction.reply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot.', ephemeral: true });
         }
         return;
     }
@@ -576,18 +620,17 @@ client.on('interactionCreate', async interaction => {
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 👑 REGRAS\nEstas são as regras do servidor: ao entrar no mesmo e participar da comunidade, você concorda com todas.`))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    `**1. Arquivos**\nNão nos responsabilizamos por arquivos de terceiros.\n\n` +
-                    `**2. Comportamento**\nÉ dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia e etc.\n\n` +
-                    `**3. Arquivos maliciosos**\nÉ proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros e etc.\n\n` +
-                    `**4. Divulgação de serviços**\nÉ proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\n` +
-                    `**5. Uso dos canais**\nÉ o dever de todos o uso correto de todos os canais, sem bançucar ou algo do gênero.\n\n` +
-                    `**6. Hack ou apologia**\nÉ estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\n` +
-                    `**7. Regra do bom senso**\nExigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.`
-                )
-            );
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `**1. Arquivos**\nNão nos responsabilizamos por arquivos de terceiros.\n\n` +
+                `**2. Comportamento**\nÉ dever de todos manter o respeito com qualquer membro desta comunidade. Sendo proibido qualquer tipo de crime como: racismo, gordofobia, pedofilia e etc.\n\n` +
+                `**3. Arquivos maliciosos**\nÉ proibido qualquer tipo de arquivo contendo: pedofilia, gore, fotos ou dados de terceiros e etc.\n\n` +
+                `**4. Divulgação de serviços**\nÉ proibida a divulgação de qualquer serviço no servidor, sem o consentimento da staff.\n\n` +
+                `**5. Uso dos canais**\nÉ o dever de todos o uso correto de todos os canais, sem bançucar ou algo do gênero.\n\n` +
+                `**6. Hack ou apologia**\nÉ estritamente proibido o uso ou apologia a hack, cheat e etc, dentro deste servidor.\n\n` +
+                `**7. Regra do bom senso**\nExigimos total respeito a todos os membros e regras (mesmo que não estejam aqui citadas, regras para uma boa convivência enquadram-se nas regras de bom senso) todas cabíveis a punição, ou até ao banimento sem volta ao servidor.`
+            ));
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'xp') {
@@ -596,28 +639,25 @@ client.on('interactionCreate', async interaction => {
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Níveis`))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    `🔴 **/veterano III** 125.000 XP - Silenciar e ensurdecer outros membros.\n` +
-                    `🔴 **/veterano II** 85.000 XP - Poder mover outros membros de call.\n` +
-                    `🔴 **/veterano I** 60.000 XP - Usar figurinhas externas e criar expressões.\n\n` +
-                    `🟡 **/mestre III** 40.000 XP - Acesso aos emojis externos.\n` +
-                    `🟡 **/mestre II** 20.000 XP - Mais 1.0x no multiplicador.\n` +
-                    `🟡 **/mestre I** 10.000 XP - Usar efeitos sonoros externos.\n\n` +
-                    `🟣 **/aprendiz III** 5.500 XP - Acesso aos efeitos sonoros do Discord.\n` +
-                    `🟣 **/aprendiz II** 2.500 XP - Mais 1.0x no multiplicador.\n` +
-                    `🟣 **/aprendiz I** 500 XP - Cor diferente no nome.`
-                )
-            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `🔴 **/veterano III** 125.000 XP - Silenciar e ensurdecer outros membros.\n` +
+                `🔴 **/veterano II** 85.000 XP - Poder mover outros membros de call.\n` +
+                `🔴 **/veterano I** 60.000 XP - Usar figurinhas externas e criar expressões.\n\n` +
+                `🟡 **/mestre III** 40.000 XP - Acesso aos emojis externos.\n` +
+                `🟡 **/mestre II** 20.000 XP - Mais 1.0x no multiplicador.\n` +
+                `🟡 **/mestre I** 10.000 XP - Usar efeitos sonoros externos.\n\n` +
+                `🟣 **/aprendiz III** 5.500 XP - Acesso aos efeitos sonoros do Discord.\n` +
+                `🟣 **/aprendiz II** 2.500 XP - Mais 1.0x no multiplicador.\n` +
+                `🟣 **/aprendiz I** 500 XP - Cor diferente no nome.`
+            ))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    `Ganhe mais **XP** interagindo no servidor\n` +
-                    `Para ver o seu XP digite \`/xp ver\` no canal #cmds\n` +
-                    `Todas as permissões concedidas em níveis menores se mantêm.`
-                )
-            );
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `Ganhe mais **XP** interagindo no servidor\n` +
+                `Para ver o seu XP digite \`/xp ver\` no canal #cmds\n` +
+                `Todas as permissões concedidas em níveis menores se mantêm.`
+            ));
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'redes') {
@@ -627,6 +667,7 @@ client.on('interactionCreate', async interaction => {
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**TikTok**\nhttps://www.tiktok.com/@noxdu7\n\n**Instagram**\nhttps://www.instagram.com/_.rafaeldu7/`));
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'live') {
@@ -639,6 +680,7 @@ client.on('interactionCreate', async interaction => {
                 )
             );
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'video') {
@@ -646,6 +688,7 @@ client.on('interactionCreate', async interaction => {
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# Vídeo novo acabou de sair 🎬\nQuem puder ir dar uma força 🙌\nPassa por lá, deixa o teu gosto e diz o que achaste!\n\n**Novo conteúdo**\n[Ver vídeo no TikTok](https://www.tiktok.com/@noxdu7)`));
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'loja') {
@@ -658,27 +701,37 @@ client.on('interactionCreate', async interaction => {
                 )
             );
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
     }
 
     if (interaction.commandName === 'painel-ticket') {
-        const menu = new StringSelectMenuBuilder().setCustomId('menu_tickets').setPlaceholder('Selecione a categoria de atendimento:')
+        const menu = new StringSelectMenuBuilder()
+            .setCustomId('menu_tickets')
+            .setPlaceholder('Selecione a categoria de atendimento:')
             .addOptions(
-                new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento'),
-                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra'),
-                new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte'),
-                new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria')
+                new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento').setEmoji(EMOJI_TICKET),
+                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra').setEmoji('🛒'),
+                new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte').setEmoji('🛠️'),
+                new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria').setEmoji('🤝')
             );
+
         const container = new ContainerBuilder().setAccentColor(0xFFFFFF)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                '# CENTRAL DE ATENDIMENTO\nBem-vindo à central de suporte da ' + interaction.guild.name + '. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n' +
+                `# ${EMOJI_TICKET} CENTRAL DE ATENDIMENTO\nBem-vindo à central de suporte da **${interaction.guild.name}**. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n` +
                 `### ${EMOJI_INFORMACAO} INFORMAÇÕES IMPORTANTES\n` +
-                '> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.'
+                `> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.`
             ))
             .addSeparatorComponents(new SeparatorBuilder())
             .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')))
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
-        await interaction.reply({ files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }], components: [container], flags: MessageFlags.IsComponentsV2 });
+
+        await interaction.reply({
+            files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }],
+            components: [container],
+            flags: MessageFlags.IsComponentsV2
+        });
+        return;
     }
 });
 
