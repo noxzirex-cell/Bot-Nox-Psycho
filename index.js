@@ -76,33 +76,33 @@ function criarImagemCaptcha(codigo) {
     ctx.fillStyle = '#2B2D31';
     ctx.fillRect(0, 0, largura, altura);
 
+    ctx.fillStyle = '#1F2125';
+    ctx.fillRect(10, 10, largura - 20, altura - 20);
+
     ctx.strokeStyle = '#4A4D52';
     ctx.lineWidth = 1;
-    for (let x = 25; x < largura; x += 25) {
+    for (let x = 20; x < largura; x += 25) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, altura);
         ctx.stroke();
     }
 
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(40, 105);
-    ctx.bezierCurveTo(150, 50, 350, 115, 460, 55);
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 68px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle = '#FFFFFF';
     const espacamento = 58;
     const inicio = largura / 2 - ((codigoLimpo.length - 1) * espacamento) / 2;
     for (let i = 0; i < codigoLimpo.length; i++) {
         ctx.save();
-        ctx.translate(inicio + i * espacamento, altura / 2);
+        ctx.translate(inicio + i * espacamento, 72);
         ctx.rotate(((i % 2 === 0 ? -1 : 1) * (3 + i)) * Math.PI / 180);
-        ctx.fillText(codigoLimpo[i], 0, 4);
+        ctx.lineWidth = 8;
+        ctx.strokeText(codigoLimpo[i], 0, 0);
+        ctx.fillText(codigoLimpo[i], 0, 0);
         ctx.restore();
     }
 
@@ -442,13 +442,14 @@ client.on('interactionCreate', async interaction => {
                 .setCustomId('captcha_verificacao')
                 .setPlaceholder('Selecione a opção correta...')
                 .addOptions(opcoes.map(opt => new StringSelectMenuOptionBuilder().setLabel(opt).setValue(opt)));
+            const nomeCaptcha = `captcha-${interaction.id}.png`;
             const container = new ContainerBuilder()
                 .setAccentColor(COR_INVISIVEL)
                 .addTextDisplayComponents(new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`))
-                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://captcha.png')))
+                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${nomeCaptcha}`)))
                 .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
             await interaction.reply({
-                files: [{ attachment: criarImagemCaptcha(codigo), name: 'captcha.png' }],
+                files: [{ attachment: criarImagemCaptcha(codigo), name: nomeCaptcha }],
                 components: [container],
                 flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
             });
