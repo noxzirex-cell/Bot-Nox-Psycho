@@ -737,7 +737,7 @@ client.on('interactionCreate', async interaction => {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ${EMOJI_CONFIRMAR} Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 `**Atenção!**\n` +
