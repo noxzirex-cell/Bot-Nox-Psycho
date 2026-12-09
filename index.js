@@ -442,23 +442,7 @@ client.on('interactionCreate', async interaction => {
                 new ButtonBuilder().setCustomId(`remove_member:${ticketId}`).setLabel('Remover Membro').setEmoji('➖').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId(`rename_ticket:${ticketId}`).setLabel('Renomear').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
             );
-            const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
-            const container = new ContainerBuilder()
-                .setAccentColor(0xFFFFFF)
-                .addSectionComponents(
-                    new SectionBuilder()
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                            '**Painel Administrativo do Ticket**\n\n' +
-                            'Escolhe uma ação:\n' +
-                            '> 🔒 Fechar ticket  •  📄 Gerar transcript\n' +
-                            '> ➕ Adicionar membro  •  ➖ Remover membro  •  ✏️ Renomear'
-                        ))
-                        .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
-                )
-                .addSeparatorComponents(new SeparatorBuilder())
-                .addActionRowComponents(row1)
-                .addActionRowComponents(row2);
-            await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2, ephemeral: true });
+            await interaction.reply({ content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:', components: [row1, row2], ephemeral: true });
             return;
         }
 
@@ -570,6 +554,11 @@ client.on('interactionCreate', async interaction => {
     if (interaction.commandName === 'painel-verificacao') {
         await interaction.deferReply({ ephemeral: true });
         const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+        const permissoesBot = interaction.channel.permissionsFor(interaction.client.user);
+        if (!permissoesBot?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
+            await interaction.editReply({ content: '❌ Não consegui enviar o painel. Dá ao bot permissão de **Ver Canal** e **Enviar Mensagens** neste canal.' });
+            return;
+        }
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
             .addSectionComponents(
@@ -595,7 +584,8 @@ client.on('interactionCreate', async interaction => {
         try {
             await interaction.channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             await interaction.editReply({ content: '✅ Painel de verificação enviado.' });
-        } catch {
+        } catch (err) {
+            console.error('Erro ao enviar o painel de verificação:', err);
             await interaction.editReply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot neste canal.' });
         }
         return;
