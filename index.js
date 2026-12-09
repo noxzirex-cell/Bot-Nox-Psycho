@@ -23,6 +23,7 @@ const config = {
     canalLogsSaida: "1568353700068597770",
     canalLogsEntrada: "1568355243824254976",
     canalTranscript: "1562143825298980895",
+    canalAvaliacao: "1571231280509747230",
     canalVerificacao: "1579091089250582618",
     cargoNaoVerificado: "1579121292324380712",
     cargoVerificado: "1560785907509108787"
@@ -477,7 +478,12 @@ client.on('interactionCreate', async interaction => {
                 .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
 
             try {
-                await interaction.channel.send({
+                const canalAvaliacao = interaction.guild.channels.cache.get(config.canalAvaliacao)
+                    || await interaction.guild.channels.fetch(config.canalAvaliacao);
+                if (!canalAvaliacao?.isTextBased() || typeof canalAvaliacao.send !== 'function') {
+                    throw new Error(`O canal de avaliação ${config.canalAvaliacao} não é um canal de texto enviável.`);
+                }
+                await canalAvaliacao.send({
                     components: [avaliacao],
                     flags: MessageFlags.IsComponentsV2,
                     allowedMentions: { parse: [] }
@@ -485,7 +491,7 @@ client.on('interactionCreate', async interaction => {
                 await interaction.reply({ content: 'Obrigado pela tua avaliação!', flags: MessageFlags.Ephemeral });
             } catch (error) {
                 console.error('Erro ao publicar avaliação:', error);
-                await interaction.reply({ content: 'Não consegui publicar a avaliação neste canal.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: 'Não consegui publicar a avaliação no canal configurado.', flags: MessageFlags.Ephemeral });
             }
             return;
         }
