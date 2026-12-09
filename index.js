@@ -442,7 +442,23 @@ client.on('interactionCreate', async interaction => {
                 new ButtonBuilder().setCustomId(`remove_member:${ticketId}`).setLabel('Remover Membro').setEmoji('➖').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId(`rename_ticket:${ticketId}`).setLabel('Renomear').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
             );
-            await interaction.reply({ content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:', components: [row1, row2], ephemeral: true });
+            const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+            const container = new ContainerBuilder()
+                .setAccentColor(0xFFFFFF)
+                .addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                            '**Painel Administrativo do Ticket**\n\n' +
+                            'Escolhe uma ação:\n' +
+                            '> 🔒 Fechar ticket  •  📄 Gerar transcript\n' +
+                            '> ➕ Adicionar membro  •  ➖ Remover membro  •  ✏️ Renomear'
+                        ))
+                        .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
+                )
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addActionRowComponents(row1)
+                .addActionRowComponents(row2);
+            await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2, ephemeral: true });
             return;
         }
 
@@ -553,9 +569,14 @@ client.on('interactionCreate', async interaction => {
 
     if (interaction.commandName === 'painel-verificacao') {
         await interaction.deferReply({ ephemeral: true });
+        const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
+            .addSectionComponents(
+                new SectionBuilder()
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
+                    .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
+            )
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 `**Atenção!**\n` +
