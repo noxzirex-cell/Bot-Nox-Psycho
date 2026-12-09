@@ -71,20 +71,32 @@ function criarImagemCaptcha(codigo) {
     const largura = 500, altura = 150;
     const canvas = createCanvas(largura, altura);
     const ctx = canvas.getContext('2d');
+
     ctx.fillStyle = '#2B2D31';
     ctx.fillRect(0, 0, largura, altura);
+
+    ctx.strokeStyle = '#4A4D52';
+    ctx.lineWidth = 1;
+    for (let x = 25; x < largura; x += 25) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, altura);
+        ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(40, 105);
+    ctx.bezierCurveTo(150, 50, 350, 115, 460, 55);
+    ctx.stroke();
+
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 72px sans-serif';
+    ctx.font = 'bold 68px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(codigo, largura / 2, altura / 2 + 4);
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(55, altura / 2 + 22);
-    ctx.lineTo(largura - 55, altura / 2 - 24);
-    ctx.stroke();
+    ctx.fillText(codigo, largura / 2, altura / 2);
+
     return canvas.toBuffer('image/png');
 }
 
