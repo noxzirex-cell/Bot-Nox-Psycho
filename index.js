@@ -260,20 +260,20 @@ client.on('interactionCreate', async interaction => {
         const desafio = captchaDB.get(interaction.user.id);
         if (!desafio || desafio.expiraEm < Date.now()) {
             captchaDB.delete(interaction.user.id);
-            return interaction.reply({ content: '⏰ **Este desafio expirou.** Volta ao painel e clica outra vez em **Responder**.', ephemeral: true });
+            return interaction.reply({ content: '⏰ **Este desafio expirou.** Volta ao painel e clica outra vez em **Responder**.', flags: MessageFlags.Ephemeral });
         }
         if (interaction.values[0] === desafio.codigo) {
             captchaDB.delete(interaction.user.id);
             try {
                 if (config.cargoNaoVerificado) await interaction.member.roles.remove(config.cargoNaoVerificado).catch(() => {});
                 await interaction.member.roles.add(config.cargoVerificado).catch(() => {});
-                await interaction.reply({ content: '✅ **Verificação concluída com sucesso!** Bem-vindo(a) ao servidor.', ephemeral: true });
+                await interaction.reply({ content: '✅ **Verificação concluída com sucesso!** Bem-vindo(a) ao servidor.', flags: MessageFlags.Ephemeral });
                 setTimeout(() => interaction.message.delete().catch(() => {}), 2000);
             } catch {
-                await interaction.reply({ content: '❌ Erro ao verificar. Contacta a staff.', ephemeral: true });
+                await interaction.reply({ content: '❌ Erro ao verificar. Contacta a staff.', flags: MessageFlags.Ephemeral });
             }
         } else {
-            await interaction.reply({ content: '❌ **Código incorreto!** Tenta outra vez.', ephemeral: true });
+            await interaction.reply({ content: '❌ **Código incorreto!** Tenta outra vez.', flags: MessageFlags.Ephemeral });
         }
         return;
     }
@@ -304,13 +304,13 @@ client.on('interactionCreate', async interaction => {
         };
         const tipo = interaction.customId.slice('ticket_subject:'.length);
         const dados = tipos[tipo];
-        if (!dados) return interaction.reply({ content: 'Categoria inválida.', ephemeral: true });
+        if (!dados) return interaction.reply({ content: 'Categoria inválida.', flags: MessageFlags.Ephemeral });
 
         const assuntoTicket = interaction.fields.getTextInputValue('assunto_ticket').trim();
         const nomeUsuario = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || interaction.user.id.slice(-4);
         const ticketId = require('crypto').randomBytes(5).toString('hex').toUpperCase();
 
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         let canalTicket;
         try {
@@ -371,9 +371,9 @@ client.on('interactionCreate', async interaction => {
             const userId = interaction.fields.getTextInputValue('user_id').trim();
             try {
                 await interaction.channel.permissionOverwrites.edit(userId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
-                await interaction.reply({ content: `✅ Membro <@${userId}> adicionado ao ticket.`, ephemeral: true });
+                await interaction.reply({ content: `✅ Membro <@${userId}> adicionado ao ticket.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui adicionar. Verifica o ID.', ephemeral: true });
+                await interaction.reply({ content: '❌ Não consegui adicionar. Verifica o ID.', flags: MessageFlags.Ephemeral });
             }
             return;
         }
@@ -381,20 +381,20 @@ client.on('interactionCreate', async interaction => {
             const userId = interaction.fields.getTextInputValue('user_id').trim();
             try {
                 await interaction.channel.permissionOverwrites.delete(userId);
-                await interaction.reply({ content: `✅ Membro <@${userId}> removido do ticket.`, ephemeral: true });
+                await interaction.reply({ content: `✅ Membro <@${userId}> removido do ticket.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui remover o membro.', ephemeral: true });
+                await interaction.reply({ content: '❌ Não consegui remover o membro.', flags: MessageFlags.Ephemeral });
             }
             return;
         }
         if (interaction.customId.startsWith('modal_rename:')) {
             let novoNome = interaction.fields.getTextInputValue('novo_nome').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
-            if (!novoNome) return interaction.reply({ content: '❌ Nome inválido.', ephemeral: true });
+            if (!novoNome) return interaction.reply({ content: '❌ Nome inválido.', flags: MessageFlags.Ephemeral });
             try {
                 await interaction.channel.setName(novoNome);
-                await interaction.reply({ content: `✅ Canal renomeado para \`${novoNome}\`.`, ephemeral: true });
+                await interaction.reply({ content: `✅ Canal renomeado para \`${novoNome}\`.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui renomear o canal.', ephemeral: true });
+                await interaction.reply({ content: '❌ Não consegui renomear o canal.', flags: MessageFlags.Ephemeral });
             }
             return;
         }
@@ -402,6 +402,13 @@ client.on('interactionCreate', async interaction => {
 
     // BOTÕES
     if (interaction.isButton()) {
+        if (interaction.customId === 'explicar_verificacao') {
+            await interaction.reply({
+                content: 'O desafio verifica se você é humano antes de liberar o acesso ao servidor. Ele ajuda a prevenir contas falsas, bots e ataques de spam.',
+                flags: MessageFlags.Ephemeral
+            });
+            return;
+        }
         if (interaction.customId === 'iniciar_desafio') {
             const codigo = gerarCodigoCaptcha();
             captchaDB.set(interaction.user.id, { codigo, expiraEm: Date.now() + CAPTCHA_TTL_MS });
@@ -430,7 +437,7 @@ client.on('interactionCreate', async interaction => {
 
         if (interaction.customId.startsWith('ticket_painel:')) {
             if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) {
-                return interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', ephemeral: true });
+                return interaction.reply({ content: 'Só a equipa pode abrir o painel administrativo.', flags: MessageFlags.Ephemeral });
             }
             const ticketId = interaction.customId.split(':')[1];
             const row1 = new ActionRowBuilder().addComponents(
@@ -442,13 +449,13 @@ client.on('interactionCreate', async interaction => {
                 new ButtonBuilder().setCustomId(`remove_member:${ticketId}`).setLabel('Remover Membro').setEmoji('➖').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId(`rename_ticket:${ticketId}`).setLabel('Renomear').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
             );
-            await interaction.reply({ content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:', components: [row1, row2], ephemeral: true });
+            await interaction.reply({ content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:', components: [row1, row2], flags: MessageFlags.Ephemeral });
             return;
         }
 
         if (interaction.customId.startsWith('fechar_ticket:')) {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Sem permissão.', ephemeral: true });
-            await interaction.reply({ content: '🔒 A gerar transcript e a fechar o ticket...', ephemeral: true });
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Sem permissão.', flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: '🔒 A gerar transcript e a fechar o ticket...', flags: MessageFlags.Ephemeral });
             try {
                 const transcript = await discordTranscripts.createTranscript(interaction.channel, { limit: -1, fileName: `transcript-${interaction.channel.name}.html`, returnType: 'attachment' });
                 const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
@@ -459,8 +466,8 @@ client.on('interactionCreate', async interaction => {
         }
 
         if (interaction.customId.startsWith('transcript:')) {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Sem permissão.', ephemeral: true });
-            await interaction.deferReply({ ephemeral: true });
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Sem permissão.', flags: MessageFlags.Ephemeral });
+            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
             try {
                 const transcript = await discordTranscripts.createTranscript(interaction.channel, { limit: -1, fileName: `transcript-${interaction.channel.name}.html`, returnType: 'attachment' });
                 const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
@@ -493,7 +500,7 @@ client.on('interactionCreate', async interaction => {
         }
 
         if (interaction.customId.startsWith('ticket_resp:')) {
-            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Só a equipa pode assumir este ticket.', ephemeral: true });
+            if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageMessages)) return interaction.reply({ content: 'Só a equipa pode assumir este ticket.', flags: MessageFlags.Ephemeral });
             const componentes = interaction.message.components.map(c => c.toJSON());
             const atualizar = comp => {
                 if (comp.custom_id === interaction.customId) {
@@ -509,14 +516,14 @@ client.on('interactionCreate', async interaction => {
 
         if (interaction.customId.startsWith('ticket_sair:')) {
             await interaction.channel.permissionOverwrites.delete(interaction.user.id);
-            await interaction.reply({ content: 'Você saiu do ticket.', ephemeral: true });
+            await interaction.reply({ content: 'Você saiu do ticket.', flags: MessageFlags.Ephemeral });
             return;
         }
     }
 
     // COMANDOS SLASH
     if (interaction.commandName === 'painel-ticket') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const menu = new StringSelectMenuBuilder()
             .setCustomId('menu_tickets')
             .setPlaceholder('Selecione a categoria de atendimento:')
@@ -552,20 +559,10 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.commandName === 'painel-verificacao') {
-        await interaction.deferReply({ ephemeral: true });
-        const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
-        const permissoesBot = interaction.channel.permissionsFor(interaction.client.user);
-        if (!permissoesBot?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
-            await interaction.editReply({ content: '❌ Não consegui enviar o painel. Dá ao bot permissão de **Ver Canal** e **Enviar Mensagens** neste canal.' });
-            return;
-        }
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
-            .addSectionComponents(
-                new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
-                    .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
-            )
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✅ Verificação de Segurança\nConfirme que você é um humano respondendo a um **DESAFIO** de segurança.`))
             .addSeparatorComponents(new SeparatorBuilder())
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 `**Atenção!**\n` +
@@ -576,7 +573,7 @@ client.on('interactionCreate', async interaction => {
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId('iniciar_desafio').setLabel('Responder').setEmoji('✅').setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setLabel('Porque responder a esse desafio?').setURL('https://discord.com').setStyle(ButtonStyle.Secondary)
+                    new ButtonBuilder().setCustomId('explicar_verificacao').setLabel('Porque responder a esse desafio?').setEmoji('ℹ️').setStyle(ButtonStyle.Secondary)
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
@@ -584,15 +581,14 @@ client.on('interactionCreate', async interaction => {
         try {
             await interaction.channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             await interaction.editReply({ content: '✅ Painel de verificação enviado.' });
-        } catch (err) {
-            console.error('Erro ao enviar o painel de verificação:', err);
+        } catch {
             await interaction.editReply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot neste canal.' });
         }
         return;
     }
 
     if (interaction.commandName === 'painel-ban') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const icone = interaction.guild?.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
         const container = new ContainerBuilder()
             .setAccentColor(COR_ERRO)
