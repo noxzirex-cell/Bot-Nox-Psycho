@@ -71,6 +71,7 @@ function criarImagemCaptcha(codigo) {
     const largura = 500, altura = 150;
     const canvas = createCanvas(largura, altura);
     const ctx = canvas.getContext('2d');
+    const codigoLimpo = codigo.replace(/\s/g, '').toUpperCase();
 
     ctx.fillStyle = '#2B2D31';
     ctx.fillRect(0, 0, largura, altura);
@@ -95,7 +96,15 @@ function criarImagemCaptcha(codigo) {
     ctx.font = 'bold 68px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(codigo, largura / 2, altura / 2);
+    const espacamento = 58;
+    const inicio = largura / 2 - ((codigoLimpo.length - 1) * espacamento) / 2;
+    for (let i = 0; i < codigoLimpo.length; i++) {
+        ctx.save();
+        ctx.translate(inicio + i * espacamento, altura / 2);
+        ctx.rotate(((i % 2 === 0 ? -1 : 1) * (3 + i)) * Math.PI / 180);
+        ctx.fillText(codigoLimpo[i], 0, 4);
+        ctx.restore();
+    }
 
     return canvas.toBuffer('image/png');
 }
@@ -103,9 +112,8 @@ function criarImagemCaptcha(codigo) {
 function gerarCodigoCaptcha() {
     const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     let codigo = '';
-    for (let i = 0; i < 7; i++) {
-        if (i === 3) codigo += ' ';
-        else codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
+    for (let i = 0; i < 6; i++) {
+        codigo += caracteres.charAt(Math.floor(Math.random() * caracteres.length));
     }
     return codigo;
 }
