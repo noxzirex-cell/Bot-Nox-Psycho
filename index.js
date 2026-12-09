@@ -1,7 +1,7 @@
 require('dotenv').config();
 const { 
     Client, GatewayIntentBits, Partials, REST, Routes, 
-    SlashCommandBuilder, ChannelType, PermissionFlagsBits, 
+    SlashCommandBuilder, ChannelType, PermissionFlagsBits, EmbedBuilder,
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     ContainerBuilder, SectionBuilder, TextDisplayBuilder, 
     SeparatorBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
@@ -15,7 +15,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 // CONFIGURAÇÕES
 // ==========================================
 const config = {
-    canalBan: "1578648674685161482",
+    canalBan: "1566206192823312404",
     categoriaVendas: "1568308808424489112",
     categoriaSuporte: "1568308808424489112",
     canalContadorVoz: "1567307867466498164",
@@ -765,18 +765,14 @@ client.on('interactionCreate', async interaction => {
     if (interaction.commandName === 'painel-ban') {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const icone = interaction.guild?.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
-        const container = new ContainerBuilder()
-            .setAccentColor(COR_ERRO)
-            .addSectionComponents(
-                new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                        `# NÃO MANDE MENSAGEM AQUI\nCanal criado para banir contas com grab.\n\n` +
-                        `**NÃO MANDE MENSAGEM AQUI** Caso mande, tomará punições indesejadas.\n\u200B`
-                    ))
-                    .setThumbnailAccessory(icone)
+        const avisoBan = new EmbedBuilder()
+            .setColor(0x5865F2)
+            .setTitle('NÃO MANDE MENSAGEM AQUI')
+            .setDescription(
+                `Canal criado para banir contas com grab.\n` +
+                `**NÃO MANDE MENSAGEM AQUI** Caso mande, tomará punições indesejadas.`
             )
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+            .setThumbnail(icone);
         let canalAlvo;
         try {
             canalAlvo = interaction.guild.channels.cache.get(config.canalBan)
@@ -796,7 +792,7 @@ client.on('interactionCreate', async interaction => {
             return;
         }
         try {
-            await canalAlvo.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+            await canalAlvo.send({ embeds: [avisoBan] });
             await interaction.editReply({ content: `✅ Painel de banimento enviado em ${canalAlvo}.` });
         } catch (error) {
             console.error(`Erro ao enviar o painel de banimento em ${canalAlvo.id}:`, error);
