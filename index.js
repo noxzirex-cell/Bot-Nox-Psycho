@@ -777,16 +777,30 @@ client.on('interactionCreate', async interaction => {
             )
             .addSeparatorComponents(new SeparatorBuilder())
             .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
-        let canalAlvo = interaction.channel;
-        if (config.canalBan) {
-            const canalConfigurado = interaction.guild.channels.cache.get(config.canalBan) || await interaction.guild.channels.fetch(config.canalBan).catch(() => null);
-            if (canalConfigurado?.isTextBased()) canalAlvo = canalConfigurado;
+        let canalAlvo;
+        try {
+            canalAlvo = interaction.guild.channels.cache.get(config.canalBan)
+                || await interaction.guild.channels.fetch(config.canalBan);
+        } catch (error) {
+            console.error(`Não foi possível localizar o canal de ban ${config.canalBan}:`, error);
+            await interaction.editReply({ content: `❌ Não encontrei o canal de ban configurado (<#${config.canalBan}>). Confere o ID e se o bot tem acesso ao canal.` });
+            return;
+        }
+        if (!canalAlvo?.isTextBased() || typeof canalAlvo.send !== 'function') {
+            await interaction.editReply({ content: `❌ O canal configurado (<#${config.canalBan}>) não aceita mensagens.` });
+            return;
+        }
+        const permissoesBot = canalAlvo.permissionsFor(interaction.client.user);
+        if (!permissoesBot?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
+            await interaction.editReply({ content: `❌ O bot não tem **Ver Canal** e **Enviar Mensagens** em <#${canalAlvo.id}>. Ajusta essas permissões nas configurações do canal e tenta novamente.` });
+            return;
         }
         try {
             await canalAlvo.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             await interaction.editReply({ content: `✅ Painel de banimento enviado em ${canalAlvo}.` });
-        } catch {
-            await interaction.editReply({ content: '❌ Não consegui enviar o painel. O bot precisa da permissão **Enviar Mensagens** no canal de ban.' });
+        } catch (error) {
+            console.error(`Erro ao enviar o painel de banimento em ${canalAlvo.id}:`, error);
+            await interaction.editReply({ content: `❌ Falha ao enviar o painel em <#${canalAlvo.id}>. Confere as permissões do bot e os detalhes do erro no terminal.` });
         }
         return;
     }
