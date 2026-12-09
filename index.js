@@ -88,23 +88,18 @@ function criarImagemCaptcha(codigo) {
         ctx.stroke();
     }
 
-    ctx.font = 'bold 68px sans-serif';
+    ctx.font = 'bold 62px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 3;
+    ctx.shadowBlur = 2;
+    ctx.lineWidth = 5;
     ctx.strokeStyle = '#000000';
     ctx.fillStyle = '#FFFFFF';
-    const espacamento = 58;
-    const inicio = largura / 2 - ((codigoLimpo.length - 1) * espacamento) / 2;
-    for (let i = 0; i < codigoLimpo.length; i++) {
-        ctx.save();
-        ctx.translate(inicio + i * espacamento, 72);
-        ctx.rotate(((i % 2 === 0 ? -1 : 1) * (3 + i)) * Math.PI / 180);
-        ctx.lineWidth = 8;
-        ctx.strokeText(codigoLimpo[i], 0, 0);
-        ctx.fillText(codigoLimpo[i], 0, 0);
-        ctx.restore();
-    }
+    ctx.strokeText(codigoLimpo, largura / 2, altura / 2);
+    ctx.fillText(codigoLimpo, largura / 2, altura / 2);
 
     return canvas.toBuffer('image/png');
 }
