@@ -38,6 +38,8 @@ const EMOJI_TICKET = '<:Ticket:1579599086502551637>';
 const EMOJI_PAINEL = '<:Notebook:1579903129800015972>';
 const EMOJI_SAIR = '<:Exit:1579904321322225684>';
 const EMOJI_RESP = '<:Sauda:1579905484733808752>';
+const EMOJI_CONFIRMAR = '<:Confirmar:1580170911418548355>';
+const EMOJI_AVALIAR = '<:Avaliar:1580173272593731604>';
 
 const GIF_PAINEL = 'https://media.discordapp.net/attachments/1560786047456120832/1562103341935235163/e08b778c6701dd50d351715f1bf3072d.gif?ex=6b195f1b&is=6b180d9b&hm=170f9b006dea7a71416f071f2fa56a09595b0c2dd5dc422eb4fd79d504ab9508';
 
@@ -185,6 +187,7 @@ const commands = [
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
     new SlashCommandBuilder().setName('loja').setDescription('Mostra a loja de mira fixa.'),
+    new SlashCommandBuilder().setName('avaliar').setDescription('Envia o painel para avaliar o servidor.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     new SlashCommandBuilder().setName('painel-verificacao').setDescription('Envia o painel de verificação para o canal.')
@@ -358,6 +361,24 @@ client.on('interactionCreate', async interaction => {
         return;
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId === 'avaliar_nota') {
+        const nota = Number(interaction.values[0]);
+        const modal = new ModalBuilder()
+            .setCustomId(`avaliar_comentario:${nota}`)
+            .setTitle('Deixa a tua avaliação');
+        const comentario = new TextInputBuilder()
+            .setCustomId('comentario_avaliacao')
+            .setLabel('O que achaste do servidor?')
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('Escreve aqui o teu comentário...')
+            .setMinLength(2)
+            .setMaxLength(1000)
+            .setRequired(true);
+        modal.addComponents(new ActionRowBuilder().addComponents(comentario));
+        await interaction.showModal(modal);
+        return;
+    }
+
     // CRIAÇÃO DO TICKET
     if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket_subject:')) {
         const tipos = {
@@ -431,6 +452,44 @@ client.on('interactionCreate', async interaction => {
 
     // MODAIS ADMIN
     if (interaction.isModalSubmit()) {
+        if (interaction.customId.startsWith('avaliar_comentario:')) {
+            const nota = Number(interaction.customId.slice('avaliar_comentario:'.length));
+            const comentario = interaction.fields.getTextInputValue('comentario_avaliacao').trim();
+            if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
+                return interaction.reply({ content: 'A nota da avaliação é inválida.', flags: MessageFlags.Ephemeral });
+            }
+
+            const avaliacao = new ContainerBuilder()
+                .setAccentColor(0xFFFFFF)
+                .addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                            `# ${EMOJI_AVALIAR} Nova Avaliação\n` +
+                            `**Avaliação de <@${interaction.user.id}>**\n\n` +
+                            `**Nota:** ${'⭐'.repeat(nota)} (${nota}/5)\n\n` +
+                            `**Comentário:**\n${comentario}`
+                        ))
+                        .setThumbnailAccessory(interaction.user.displayAvatarURL({ size: 256 }))
+                )
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${interaction.user.id}\``))
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+
+            try {
+                await interaction.channel.send({
+                    components: [avaliacao],
+                    flags: MessageFlags.IsComponentsV2,
+                    allowedMentions: { parse: [] }
+                });
+                await interaction.reply({ content: 'Obrigado pela tua avaliação!', flags: MessageFlags.Ephemeral });
+            } catch (error) {
+                console.error('Erro ao publicar avaliação:', error);
+                await interaction.reply({ content: 'Não consegui publicar a avaliação neste canal.', flags: MessageFlags.Ephemeral });
+            }
+            return;
+        }
+
         if (interaction.customId.startsWith('modal_add:')) {
             const userId = interaction.fields.getTextInputValue('user_id').trim();
             try {
@@ -514,7 +573,23 @@ client.on('interactionCreate', async interaction => {
                 new ButtonBuilder().setCustomId(`remove_member:${ticketId}`).setLabel('Remover Membro').setEmoji('➖').setStyle(ButtonStyle.Secondary),
                 new ButtonBuilder().setCustomId(`rename_ticket:${ticketId}`).setLabel('Renomear').setEmoji('✏️').setStyle(ButtonStyle.Secondary)
             );
-            await interaction.reply({ content: '**Painel Administrativo do Ticket**\nEscolhe uma ação:', components: [row1, row2], flags: MessageFlags.Ephemeral });
+            const imagemServidor = interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL();
+            const container = new ContainerBuilder()
+                .setAccentColor(0xFFFFFF)
+                .addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                            `# ${EMOJI_PAINEL} Painel Administrativo do Ticket\n` +
+                            `Escolhe uma ação para gerir este atendimento.`
+                        ))
+                        .setThumbnailAccessory(new ThumbnailBuilder().setURL(imagemServidor))
+                )
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addActionRowComponents(row1)
+                .addActionRowComponents(row2)
+                .addSeparatorComponents(new SeparatorBuilder())
+                .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+            await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
             return;
         }
 
@@ -587,6 +662,35 @@ client.on('interactionCreate', async interaction => {
     }
 
     // COMANDOS SLASH
+    if (interaction.commandName === 'avaliar') {
+        const menu = new StringSelectMenuBuilder()
+            .setCustomId('avaliar_nota')
+            .setPlaceholder('Escolhe uma nota de 1 a 5')
+            .addOptions(
+                new StringSelectMenuOptionBuilder().setLabel('1 estrela — Muito mau').setValue('1').setEmoji('⭐'),
+                new StringSelectMenuOptionBuilder().setLabel('2 estrelas — Mau').setValue('2').setEmoji('⭐'),
+                new StringSelectMenuOptionBuilder().setLabel('3 estrelas — Razoável').setValue('3').setEmoji('⭐'),
+                new StringSelectMenuOptionBuilder().setLabel('4 estrelas — Bom').setValue('4').setEmoji('⭐'),
+                new StringSelectMenuOptionBuilder().setLabel('5 estrelas — Excelente').setValue('5').setEmoji('⭐')
+            );
+        const painel = new ContainerBuilder()
+            .setAccentColor(0xFFFFFF)
+            .addSectionComponents(
+                new SectionBuilder()
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                        `# ${EMOJI_AVALIAR} Avalia a tua experiência\n` +
+                        `A tua opinião ajuda-nos a melhorar o servidor. Escolhe uma nota e deixa um comentário.`
+                    ))
+                    .setThumbnailAccessory(new ThumbnailBuilder().setURL(interaction.guild.iconURL({ size: 256 }) || interaction.client.user.displayAvatarURL()))
+            )
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+        await interaction.reply({ components: [painel], flags: MessageFlags.IsComponentsV2 });
+        return;
+    }
+
     if (interaction.commandName === 'painel-ticket') {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         const menu = new StringSelectMenuBuilder()
@@ -637,8 +741,8 @@ client.on('interactionCreate', async interaction => {
             ))
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('iniciar_desafio').setLabel('Responder').setEmoji('✅').setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setCustomId('explicar_verificacao').setLabel('Porque responder a esse desafio?').setEmoji('ℹ️').setStyle(ButtonStyle.Secondary)
+                    new ButtonBuilder().setCustomId('iniciar_desafio').setLabel('Responder').setEmoji(EMOJI_CONFIRMAR).setStyle(ButtonStyle.Primary),
+                    new ButtonBuilder().setCustomId('explicar_verificacao').setLabel('Porque responder a esse desafio?').setEmoji(EMOJI_INFORMACAO).setStyle(ButtonStyle.Secondary)
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
