@@ -88,7 +88,7 @@ function criarImagemCaptcha(codigo) {
         ctx.stroke();
     }
 
-    ctx.font = 'bold 62px Arial';
+    ctx.font = 'bold 72px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
@@ -441,6 +441,7 @@ client.on('interactionCreate', async interaction => {
             const container = new ContainerBuilder()
                 .setAccentColor(COR_INVISIVEL)
                 .addTextDisplayComponents(new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`Código visual: ||${codigo}||`))
                 .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${nomeCaptcha}`)))
                 .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
             await interaction.reply({
