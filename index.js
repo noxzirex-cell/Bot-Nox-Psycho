@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path = require('node:path');
 const { 
     Client, GatewayIntentBits, Partials, REST, Routes, 
     SlashCommandBuilder, ChannelType, PermissionFlagsBits, EmbedBuilder,
@@ -42,7 +43,8 @@ const EMOJI_RESP = '<:Sauda:1579905484733808752>';
 const EMOJI_CONFIRMAR = '<:Confirmar:1580170911418548355>';
 const EMOJI_AVALIAR = '<:Avaliar:1580173272593731604>';
 
-const GIF_PAINEL = 'https://media.discordapp.net/attachments/1560786047456120832/1562103341935235163/e08b778c6701dd50d351715f1bf3072d.gif?ex=6b195f1b&is=6b180d9b&hm=170f9b006dea7a71416f071f2fa56a09595b0c2dd5dc422eb4fd79d504ab9508';
+const GIF_PAINEL = 'https://cdn.discordapp.com/attachments/1560786047456120832/1581083722692952144/clean_girl_makeup_banner_recortado.gif?ex=6b1dd276&is=6b1c80f6&hm=f17914ddd84681ee067c18cf5b90a2ba4ec7b8b840d71700dbe3a18614768cbb&animated=true';
+const GIF_BANNER_BOT = path.join(__dirname, 'clean_girl_makeup_banner_recortado.gif');
 
 function criarBannerTicket() {
     const canvas = createCanvas(1200, 200);
@@ -199,6 +201,13 @@ const commands = [
 
 client.once('clientReady', async () => {
     console.log(`✅ Bot online como ${client.user.tag}`);
+    try {
+        await client.user.setBanner(GIF_BANNER_BOT);
+        console.log('✅ Banner do bot atualizado.');
+    } catch (error) {
+        console.error('❌ Erro ao atualizar o banner do bot:', error);
+    }
+
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
         await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
