@@ -1,4 +1,5 @@
 require('dotenv').config();
+const fs = require('node:fs');
 const path = require('node:path');
 const { 
     Client, GatewayIntentBits, Partials, REST, Routes, 
@@ -97,8 +98,13 @@ function criarPainelMira() {
 }
 
 function criarMensagemPainelLoja(produto) {
+    const caminhoImagem = path.join(__dirname, produto.imagem);
+    if (!fs.existsSync(caminhoImagem)) {
+        throw new Error(`Falta o ficheiro ${produto.imagem}; coloca-o na mesma pasta que index.js.`);
+    }
+
     return {
-        files: [{ attachment: path.join(__dirname, produto.imagem), name: produto.imagem }],
+        files: [{ attachment: caminhoImagem, name: produto.imagem }],
         components: [produto.criarPainel()],
         flags: MessageFlags.IsComponentsV2
     };
@@ -261,11 +267,15 @@ const commands = [
 
 client.once('clientReady', async () => {
     console.log(`✅ Bot online como ${client.user.tag}`);
-    try {
-        await client.user.setBanner(GIF_BANNER_BOT);
-        console.log('✅ Banner do bot atualizado.');
-    } catch (error) {
-        console.error('❌ Erro ao atualizar o banner do bot:', error);
+    if (fs.existsSync(GIF_BANNER_BOT)) {
+        try {
+            await client.user.setBanner(GIF_BANNER_BOT);
+            console.log('✅ Banner do bot atualizado.');
+        } catch (error) {
+            console.error('❌ Erro ao atualizar o banner do bot:', error);
+        }
+    } else {
+        console.warn(`⚠️ Banner não atualizado: ficheiro ${path.basename(GIF_BANNER_BOT)} ausente.`);
     }
 
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
@@ -977,7 +987,7 @@ client.on('interactionCreate', async interaction => {
                 canaisValidos.push({ ...destino, canal });
             } catch (error) {
                 console.error(`Não foi possível preparar o canal de ${destino.nome} (${destino.id}):`, error);
-                resultados.push({ ...destino, erro: true });
+                resultados.push({ ...destino, erro: error instanceof Error ? error.message : String(error) });
             }
         }
 
@@ -987,14 +997,14 @@ client.on('interactionCreate', async interaction => {
                 return { ...destino, sucesso: true };
             } catch (error) {
                 console.error(`Não foi possível publicar o painel de ${destino.nome} em ${destino.id}:`, error);
-                return { ...destino, erro: true };
+                return { ...destino, erro: error instanceof Error ? error.message : String(error) };
             }
         }));
         resultados.push(...envios);
 
         const resposta = resultados.map(resultado => resultado.sucesso
             ? `✅ ${resultado.nome}: enviado em <#${resultado.id}>`
-            : `${EMOJI_ERRADO} ${resultado.nome}: falha ao publicar em <#${resultado.id}>; verifica as permissões e o terminal.`
+            : `${EMOJI_ERRADO} ${resultado.nome}: <#${resultado.id}> — ${resultado.erro}`
         );
         await interaction.editReply({ content: resposta.join('\n') });
         return;
