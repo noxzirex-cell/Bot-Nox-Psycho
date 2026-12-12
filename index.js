@@ -68,6 +68,41 @@ function criarEmbedRegisto(guild, user, titulo, descricao, cor = COR_INVISIVEL, 
     return embed;
 }
 
+function criarPainelOtimizacao() {
+    return new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# ${EMOJI_CARRINHO} PACK DE OTIMIZAÇÃO WINDOWS\n` +
+            `Adquire o pack de otimização para Windows 10/11, pensado para ajustar o PC a jogos como FiveM, Valorant e CS. Fala com a equipa para saber exatamente o que está incluído.\n\n` +
+            `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **5 €**\n🇧🇷 Brasil: **R$29,90**\n\n` +
+            `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+        ))
+        .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_OTIMIZACAO)));
+}
+
+function criarPainelMira() {
+    return new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# ${EMOJI_CARRINHO} NOX CROSSHAIR — MIRA FIXA\n` +
+            `Adquire a Nox Crosshair e personaliza a tua mira para jogar ao teu estilo.\n\n` +
+            `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **3 €**\n🇧🇷 Brasil: **R$17,90**\n\n` +
+            `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+        ))
+        .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
+}
+
+async function responderComPaineisLoja(interaction, produtos) {
+    await interaction.reply({
+        files: produtos.map(produto => ({
+            attachment: path.join(__dirname, produto.imagem),
+            name: produto.imagem
+        })),
+        components: produtos.map(produto => produto.criarPainel()),
+        flags: MessageFlags.IsComponentsV2
+    });
+}
+
 function criarBannerTicket() {
     const canvas = createCanvas(1200, 200);
     const ctx = canvas.getContext('2d');
@@ -213,6 +248,8 @@ const commands = [
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
     new SlashCommandBuilder().setName('loja').setDescription('Mostra os painéis de produtos.'),
+    new SlashCommandBuilder().setName('mira').setDescription('Mostra o painel da Nox Crosshair.'),
+    new SlashCommandBuilder().setName('otimizacao').setDescription('Mostra o painel do pack de otimização.'),
     new SlashCommandBuilder().setName('avaliar').setDescription('Envia o painel para avaliar o servidor.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
@@ -904,34 +941,24 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.commandName === 'loja') {
-        const painelOtimizacao = new ContainerBuilder()
-            .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                `# ${EMOJI_CARRINHO} PACK DE OTIMIZAÇÃO WINDOWS\n` +
-                `Adquire o pack de otimização para Windows 10/11, pensado para ajustar o PC a jogos como FiveM, Valorant e CS. Fala com a equipa para saber exatamente o que está incluído.\n\n` +
-                `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **5 €**\n🇧🇷 Brasil: **R$29,90**\n\n` +
-                `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
-            ))
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_OTIMIZACAO)));
+        await responderComPaineisLoja(interaction, [
+            { imagem: 'thumbnail_nox_psycho_final.png', criarPainel: criarPainelOtimizacao },
+            { imagem: 'nox-crosshair.png', criarPainel: criarPainelMira }
+        ]);
+        return;
+    }
 
-        const painelMira = new ContainerBuilder()
-            .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-                `# ${EMOJI_CARRINHO} NOX CROSSHAIR — MIRA FIXA\n` +
-                `Adquire a Nox Crosshair e personaliza a tua mira para jogar ao teu estilo.\n\n` +
-                `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **3 €**\n🇧🇷 Brasil: **R$17,90**\n\n` +
-                `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
-            ))
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
+    if (interaction.commandName === 'mira') {
+        await responderComPaineisLoja(interaction, [
+            { imagem: 'nox-crosshair.png', criarPainel: criarPainelMira }
+        ]);
+        return;
+    }
 
-        await interaction.reply({
-            files: [
-                { attachment: path.join(__dirname, 'thumbnail_nox_psycho_final.png'), name: 'thumbnail_nox_psycho_final.png' },
-                { attachment: path.join(__dirname, 'nox-crosshair.png'), name: 'nox-crosshair.png' }
-            ],
-            components: [painelOtimizacao, painelMira],
-            flags: MessageFlags.IsComponentsV2
-        });
+    if (interaction.commandName === 'otimizacao') {
+        await responderComPaineisLoja(interaction, [
+            { imagem: 'thumbnail_nox_psycho_final.png', criarPainel: criarPainelOtimizacao }
+        ]);
         return;
     }
 });
