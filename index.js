@@ -1013,3 +1013,6 @@ client.on('interactionCreate', async interaction => {
 
 process.on('unhandledRejection', error => console.error('Unhandled rejection:', error));
 client.login(process.env.TOKEN);
+
+
+{"content":[{"text":"successfully downloaded text file (SHA: 7bd4564948fcff554deca8a31696ae63d75f3775)","type":"text"},{"resource":{"mimeType":"text/plain; charset=utf-8","uri":"repo://noxzirex-cell/Bot-Nox-Psycho/sha/02b8173ce4bc56029e1ebedc0152bf31ba0ddb2d/contents/index.js"},"type":"resource"}]}
