@@ -81,7 +81,7 @@ function criarPainelOtimizacao() {
             `# ${EMOJI_CARRINHO} PACK DE OTIMIZAÇÃO WINDOWS\n` +
             `Adquire o pack de otimização para Windows 10/11, pensado para ajustar o PC a jogos como FiveM, Valorant e CS. Fala com a equipa para saber exatamente o que está incluído.\n\n` +
             `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **5 €**\n🇧🇷 Brasil: **R$29,90**\n\n` +
-            `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+            `Abra um ticket em <#${config.canalPainelTicket}> e aproveite enquanto a promoção está disponível.`
         ))
         .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_OTIMIZACAO)));
 }
@@ -93,7 +93,7 @@ function criarPainelMira() {
             `# ${EMOJI_CARRINHO} NOX CROSSHAIR — MIRA FIXA\n` +
             `Adquire a Nox Crosshair e personaliza a tua mira para jogar ao teu estilo.\n\n` +
             `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **3 €**\n🇧🇷 Brasil: **R$17,90**\n\n` +
-            `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+            `Abra um ticket em <#${config.canalPainelTicket}> e aproveite enquanto a promoção está disponível.`
         ))
         .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
 }
