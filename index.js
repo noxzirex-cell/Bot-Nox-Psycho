@@ -42,9 +42,30 @@ const EMOJI_SAIR = '<:Exit:1579904321322225684>';
 const EMOJI_RESP = '<:Sauda:1579905484733808752>';
 const EMOJI_CONFIRMAR = '<:Confirmar:1580170911418548355>';
 const EMOJI_AVALIAR = '<:Avaliar:1580173272593731604>';
+const EMOJI_CARRINHO = '<:Carrinho:1580170935212707880>';
+const EMOJI_ERRADO = '<:X_:1580173505796907148>';
+const EMOJI_PESQUISA = '<:Lupa:1580170774533374102>';
+const EMOJI_PASTA = '<:Pasta:1580170861619585085>';
+const EMOJI_QUESTAO = '<:Questo:1580170833580654644>';
 
 const GIF_PAINEL = 'https://cdn.discordapp.com/attachments/1560786047456120832/1581083722692952144/clean_girl_makeup_banner_recortado.gif?ex=6b1dd276&is=6b1c80f6&hm=f17914ddd84681ee067c18cf5b90a2ba4ec7b8b840d71700dbe3a18614768cbb&animated=true';
 const GIF_BANNER_BOT = path.join(__dirname, 'clean_girl_makeup_banner_recortado.gif');
+
+function criarEmbedRegisto(guild, user, titulo, descricao, cor = COR_INVISIVEL, data = new Date()) {
+    const embed = new EmbedBuilder()
+        .setColor(cor)
+        .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
+        .setTitle(titulo)
+        .setDescription(`${descricao}\n\n**ID do membro**\n${user.id}`)
+        .setThumbnail(user.displayAvatarURL({ size: 256 }))
+        .setFooter({
+            text: `${guild.name} • Registo de atividade`,
+            ...(guild.iconURL() ? { iconURL: guild.iconURL() } : {})
+        })
+        .setTimestamp(data);
+
+    return embed;
+}
 
 function criarBannerTicket() {
     const canvas = createCanvas(1200, 200);
@@ -177,6 +198,7 @@ const client = new Client({
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildModeration,
         GatewayIntentBits.GuildVoiceStates,
         GatewayIntentBits.MessageContent
     ],
@@ -228,16 +250,16 @@ client.on('guildMemberAdd', async member => {
 
     const canalLog = member.guild.channels.cache.get(config.canalLogsEntrada);
     if (canalLog) {
-        const container = new ContainerBuilder()
-            .setAccentColor(COR_INVISIVEL)
-            .addSectionComponents(
-                new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📥 Novo Membro\n> **${member.user.tag}** entrou no servidor.\n\u200B`))
-                    .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
-            )
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${member.id}\` • Seja bem-vindo!`));
-        await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        await canalLog.send({
+            embeds: [criarEmbedRegisto(
+                member.guild,
+                member.user,
+                '📥 Entrada do servidor',
+                `<@${member.id}> entrou no servidor.`,
+                0x57F287,
+                member.joinedAt || new Date()
+            )]
+        });
     }
 });
 
@@ -247,17 +269,31 @@ client.on('guildMemberRemove', async member => {
 
     const canalLog = member.guild.channels.cache.get(config.canalLogsSaida);
     if (canalLog) {
-        const container = new ContainerBuilder()
-            .setAccentColor(COR_INVISIVEL)
-            .addSectionComponents(
-                new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 📤 Membro Saiu\n> **${member.user.tag}** saiu do servidor.\n\u200B`))
-                    .setThumbnailAccessory(member.displayAvatarURL({ dynamic: true }))
-            )
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${member.id}\` • Até à próxima.`));
-        await canalLog.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        await canalLog.send({
+            embeds: [criarEmbedRegisto(
+                member.guild,
+                member.user,
+                '📤 Saída do servidor',
+                `<@${member.id}> saiu do servidor.`,
+                0xED4245
+            )]
+        });
     }
+});
+
+client.on('guildBanAdd', async ban => {
+    const canalLog = ban.guild.channels.cache.get(config.canalLogsBan);
+    if (!canalLog) return;
+
+    await canalLog.send({
+        embeds: [criarEmbedRegisto(
+            ban.guild,
+            ban.user,
+            '🔨 Membro banido',
+            `**Membro:** <@${ban.user.id}>\n**Motivo:** ${ban.reason || 'Não foi indicado um motivo.'}`,
+            COR_ERRO
+        )]
+    });
 });
 
 // ==========================================
@@ -272,19 +308,6 @@ client.on('messageCreate', async message => {
             if (membro.bannable) {
                 await membro.ban({ reason: 'Auto-Ban: Mensagem no canal proibido.' });
                 await message.delete().catch(() => {});
-                const logBan = message.guild.channels.cache.get(config.canalLogsBan);
-                if (logBan) {
-                    const container = new ContainerBuilder()
-                        .setAccentColor(COR_ERRO)
-                        .addSectionComponents(
-                            new SectionBuilder()
-                                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# 🔨 Auto-Ban Executado\n> **${message.author.tag}** foi banido.\n\n**Motivo:** Mensagem no canal proibido.\n\u200B`))
-                                .setThumbnailAccessory(message.author.displayAvatarURL({ dynamic: true }))
-                        )
-                        .addSeparatorComponents(new SeparatorBuilder())
-                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${EMOJI_ID} ID: \`${message.author.id}\` • Ação Automática.`));
-                    await logBan.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
-                }
             }
         } catch (err) { console.log('❌ Erro ao banir:', err); }
         return;
@@ -347,10 +370,10 @@ client.on('interactionCreate', async interaction => {
                 await interaction.reply({ content: '✅ **Verificação concluída com sucesso!** Bem-vindo(a) ao servidor.', flags: MessageFlags.Ephemeral });
                 setTimeout(() => interaction.message.delete().catch(() => {}), 2000);
             } catch {
-                await interaction.reply({ content: '❌ Erro ao verificar. Contacta a staff.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: `${EMOJI_ERRADO} Erro ao verificar. Contacta a staff.`, flags: MessageFlags.Ephemeral });
             }
         } else {
-            await interaction.reply({ content: '❌ **Código incorreto!** Tenta outra vez.', flags: MessageFlags.Ephemeral });
+            await interaction.reply({ content: `${EMOJI_ERRADO} **Código incorreto!** Tenta outra vez.`, flags: MessageFlags.Ephemeral });
         }
         return;
     }
@@ -445,7 +468,7 @@ client.on('interactionCreate', async interaction => {
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 `${EMOJI_CATEGORIA} **Categoria do Atendimento**\n\`${dados.nome}\`\n` +
                 `${EMOJI_ID} **ID do Ticket**\n\`${ticketId}\`\n` +
-                `${EMOJI_INFORMACAO} **Assunto do Ticket**\n\`${assuntoTicket}\``
+                `${EMOJI_QUESTAO} **Assunto do Ticket**\n\`${assuntoTicket}\``
             ))
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(botoes)
@@ -511,7 +534,7 @@ client.on('interactionCreate', async interaction => {
                 await interaction.channel.permissionOverwrites.edit(userId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
                 await interaction.reply({ content: `✅ Membro <@${userId}> adicionado ao ticket.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui adicionar. Verifica o ID.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: `${EMOJI_ERRADO} Não consegui adicionar. Verifica o ID.`, flags: MessageFlags.Ephemeral });
             }
             return;
         }
@@ -521,18 +544,18 @@ client.on('interactionCreate', async interaction => {
                 await interaction.channel.permissionOverwrites.delete(userId);
                 await interaction.reply({ content: `✅ Membro <@${userId}> removido do ticket.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui remover o membro.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: `${EMOJI_ERRADO} Não consegui remover o membro.`, flags: MessageFlags.Ephemeral });
             }
             return;
         }
         if (interaction.customId.startsWith('modal_rename:')) {
             let novoNome = interaction.fields.getTextInputValue('novo_nome').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
-            if (!novoNome) return interaction.reply({ content: '❌ Nome inválido.', flags: MessageFlags.Ephemeral });
+            if (!novoNome) return interaction.reply({ content: `${EMOJI_ERRADO} Nome inválido.`, flags: MessageFlags.Ephemeral });
             try {
                 await interaction.channel.setName(novoNome);
                 await interaction.reply({ content: `✅ Canal renomeado para \`${novoNome}\`.`, flags: MessageFlags.Ephemeral });
             } catch {
-                await interaction.reply({ content: '❌ Não consegui renomear o canal.', flags: MessageFlags.Ephemeral });
+                await interaction.reply({ content: `${EMOJI_ERRADO} Não consegui renomear o canal.`, flags: MessageFlags.Ephemeral });
             }
             return;
         }
@@ -563,7 +586,7 @@ client.on('interactionCreate', async interaction => {
             const nomeCaptcha = `captcha-${interaction.id}.png`;
             const container = new ContainerBuilder()
                 .setAccentColor(COR_INVISIVEL)
-                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`➡️ **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${EMOJI_PESQUISA} **${interaction.user.username}**, selecione a opção correspondente ao código da imagem abaixo:`))
                 .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${nomeCaptcha}`)))
                 .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
             await interaction.reply({
@@ -581,7 +604,7 @@ client.on('interactionCreate', async interaction => {
             const ticketId = interaction.customId.split(':')[1];
             const row1 = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId(`fechar_ticket:${ticketId}`).setLabel('Fechar Ticket').setEmoji('🔒').setStyle(ButtonStyle.Danger),
-                new ButtonBuilder().setCustomId(`transcript:${ticketId}`).setLabel('Gerar Transcript').setEmoji('📄').setStyle(ButtonStyle.Secondary)
+                new ButtonBuilder().setCustomId(`transcript:${ticketId}`).setLabel('Gerar Transcript').setEmoji(EMOJI_PASTA).setStyle(ButtonStyle.Secondary)
             );
             const row2 = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId(`add_member:${ticketId}`).setLabel('Adicionar Membro').setEmoji('➕').setStyle(ButtonStyle.Success),
@@ -614,7 +637,7 @@ client.on('interactionCreate', async interaction => {
             try {
                 const transcript = await discordTranscripts.createTranscript(interaction.channel, { limit: -1, fileName: `transcript-${interaction.channel.name}.html`, returnType: 'attachment' });
                 const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
-                if (canalTrans) await canalTrans.send({ content: `📄 Transcript do ticket **${interaction.channel.name}** (fechado por ${interaction.user.tag})`, files: [transcript] });
+                if (canalTrans) await canalTrans.send({ content: `${EMOJI_PASTA} Transcript do ticket **${interaction.channel.name}** (fechado por ${interaction.user.tag})`, files: [transcript] });
                 setTimeout(() => interaction.channel.delete().catch(() => {}), 3000);
             } catch { interaction.channel.delete().catch(() => {}); }
             return;
@@ -626,9 +649,9 @@ client.on('interactionCreate', async interaction => {
             try {
                 const transcript = await discordTranscripts.createTranscript(interaction.channel, { limit: -1, fileName: `transcript-${interaction.channel.name}.html`, returnType: 'attachment' });
                 const canalTrans = interaction.guild.channels.cache.get(config.canalTranscript);
-                if (canalTrans) await canalTrans.send({ content: `📄 Transcript do ticket **${interaction.channel.name}** (gerado por ${interaction.user.tag})`, files: [transcript] });
+                if (canalTrans) await canalTrans.send({ content: `${EMOJI_PASTA} Transcript do ticket **${interaction.channel.name}** (gerado por ${interaction.user.tag})`, files: [transcript] });
                 await interaction.editReply({ content: '✅ Transcript gerado e enviado no canal de logs.' });
-            } catch { await interaction.editReply({ content: '❌ Erro ao gerar o transcript.' }); }
+            } catch { await interaction.editReply({ content: `${EMOJI_ERRADO} Erro ao gerar o transcript.` }); }
             return;
         }
 
@@ -713,7 +736,7 @@ client.on('interactionCreate', async interaction => {
             .setPlaceholder('Selecione a categoria de atendimento:')
             .addOptions(
                 new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento').setEmoji(EMOJI_TICKET),
-                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra').setEmoji('🛒'),
+                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra').setEmoji(EMOJI_CARRINHO),
                 new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte').setEmoji('🛠️'),
                 new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria').setEmoji('🤝')
             );
@@ -737,7 +760,7 @@ client.on('interactionCreate', async interaction => {
             });
             await interaction.editReply({ content: '✅ Painel de tickets enviado.' });
         } catch {
-            await interaction.editReply({ content: '❌ Erro ao enviar o painel. Verifica permissões.' });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} Erro ao enviar o painel. Verifica permissões.` });
         }
         return;
     }
@@ -757,7 +780,7 @@ client.on('interactionCreate', async interaction => {
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
                     new ButtonBuilder().setCustomId('iniciar_desafio').setLabel('Responder').setEmoji(EMOJI_CONFIRMAR).setStyle(ButtonStyle.Primary),
-                    new ButtonBuilder().setCustomId('explicar_verificacao').setLabel('Porque responder a esse desafio?').setEmoji(EMOJI_INFORMACAO).setStyle(ButtonStyle.Secondary)
+                    new ButtonBuilder().setCustomId('explicar_verificacao').setLabel('Porque responder a esse desafio?').setEmoji(EMOJI_QUESTAO).setStyle(ButtonStyle.Secondary)
                 )
             )
             .addSeparatorComponents(new SeparatorBuilder())
@@ -766,7 +789,7 @@ client.on('interactionCreate', async interaction => {
             await interaction.channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
             await interaction.editReply({ content: '✅ Painel de verificação enviado.' });
         } catch {
-            await interaction.editReply({ content: '❌ Não consegui enviar o painel. Verifica as permissões do bot neste canal.' });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} Não consegui enviar o painel. Verifica as permissões do bot neste canal.` });
         }
         return;
     }
@@ -788,16 +811,16 @@ client.on('interactionCreate', async interaction => {
                 || await interaction.guild.channels.fetch(config.canalBan);
         } catch (error) {
             console.error(`Não foi possível localizar o canal de ban ${config.canalBan}:`, error);
-            await interaction.editReply({ content: `❌ Não encontrei o canal de ban configurado (<#${config.canalBan}>). Confere o ID e se o bot tem acesso ao canal.` });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} Não encontrei o canal de ban configurado (<#${config.canalBan}>). Confere o ID e se o bot tem acesso ao canal.` });
             return;
         }
         if (!canalAlvo?.isTextBased() || typeof canalAlvo.send !== 'function') {
-            await interaction.editReply({ content: `❌ O canal configurado (<#${config.canalBan}>) não aceita mensagens.` });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} O canal configurado (<#${config.canalBan}>) não aceita mensagens.` });
             return;
         }
         const permissoesBot = canalAlvo.permissionsFor(interaction.client.user);
         if (!permissoesBot?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
-            await interaction.editReply({ content: `❌ O bot não tem **Ver Canal** e **Enviar Mensagens** em <#${canalAlvo.id}>. Ajusta essas permissões nas configurações do canal e tenta novamente.` });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} O bot não tem **Ver Canal** e **Enviar Mensagens** em <#${canalAlvo.id}>. Ajusta essas permissões nas configurações do canal e tenta novamente.` });
             return;
         }
         try {
@@ -805,7 +828,7 @@ client.on('interactionCreate', async interaction => {
             await interaction.editReply({ content: `✅ Painel de banimento enviado em ${canalAlvo}.` });
         } catch (error) {
             console.error(`Erro ao enviar o painel de banimento em ${canalAlvo.id}:`, error);
-            await interaction.editReply({ content: `❌ Falha ao enviar o painel em <#${canalAlvo.id}>. Confere as permissões do bot e os detalhes do erro no terminal.` });
+            await interaction.editReply({ content: `${EMOJI_ERRADO} Falha ao enviar o painel em <#${canalAlvo.id}>. Confere as permissões do bot e os detalhes do erro no terminal.` });
         }
         return;
     }
@@ -891,7 +914,7 @@ client.on('interactionCreate', async interaction => {
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# Nox Crosshair\nA tua mira, o teu estilo.\n\n**Adquira seu aim abaixo** ⬇️`))
             .addActionRowComponents(
                 new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji('🛒').setStyle(ButtonStyle.Success)
+                    new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji(EMOJI_CARRINHO).setStyle(ButtonStyle.Success)
                 )
             );
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
