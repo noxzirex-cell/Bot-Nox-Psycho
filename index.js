@@ -22,6 +22,8 @@ const config = {
     canalLogsBan: "1578648674685161482",
     canalLogsSaida: "1568353700068597770",
     canalLogsEntrada: "1568355243824254976",
+    canalLojaMira: "1567998054030778509",
+    canalLojaOtimizacao: "1574383795384352839",
     canalTranscript: "1562143825298980895",
     canalAvaliacao: "1571231280509747230",
     canalVerificacao: "1579091089250582618",
@@ -94,15 +96,12 @@ function criarPainelMira() {
         .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
 }
 
-async function responderComPaineisLoja(interaction, produtos) {
-    await interaction.reply({
-        files: produtos.map(produto => ({
-            attachment: path.join(__dirname, produto.imagem),
-            name: produto.imagem
-        })),
-        components: produtos.map(produto => produto.criarPainel()),
+function criarMensagemPainelLoja(produto) {
+    return {
+        files: [{ attachment: path.join(__dirname, produto.imagem), name: produto.imagem }],
+        components: [produto.criarPainel()],
         flags: MessageFlags.IsComponentsV2
-    });
+    };
 }
 
 function criarBannerTicket() {
@@ -249,9 +248,8 @@ const commands = [
     new SlashCommandBuilder().setName('redes').setDescription('Mostra as redes sociais.'),
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
-    new SlashCommandBuilder().setName('loja').setDescription('Mostra os painéis de produtos.'),
-    new SlashCommandBuilder().setName('mira').setDescription('Mostra o painel da Nox Crosshair.'),
-    new SlashCommandBuilder().setName('otimizacao').setDescription('Mostra o painel do pack de otimização.'),
+    new SlashCommandBuilder().setName('loja').setDescription('Publica os painéis nos canais da loja.')
+        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     new SlashCommandBuilder().setName('avaliar').setDescription('Envia o painel para avaliar o servidor.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
@@ -943,24 +941,62 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.commandName === 'loja') {
-        await responderComPaineisLoja(interaction, [
-            { imagem: 'thumbnail_nox_psycho_final.png', criarPainel: criarPainelOtimizacao },
-            { imagem: 'nox-crosshair.png', criarPainel: criarPainelMira }
-        ]);
-        return;
-    }
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    if (interaction.commandName === 'mira') {
-        await responderComPaineisLoja(interaction, [
-            { imagem: 'nox-crosshair.png', criarPainel: criarPainelMira }
-        ]);
-        return;
-    }
+        const destinos = [
+            {
+                id: config.canalLojaMira,
+                nome: 'Mira',
+                produto: { imagem: 'nox-crosshair.png', criarPainel: criarPainelMira }
+            },
+            {
+                id: config.canalLojaOtimizacao,
+                nome: 'Otimização',
+                produto: { imagem: 'thumbnail_nox_psycho_final.png', criarPainel: criarPainelOtimizacao }
+            }
+        ];
+        const canaisValidos = [];
+        const resultados = [];
 
-    if (interaction.commandName === 'otimizacao') {
-        await responderComPaineisLoja(interaction, [
-            { imagem: 'thumbnail_nox_psycho_final.png', criarPainel: criarPainelOtimizacao }
-        ]);
+        for (const destino of destinos) {
+            try {
+                const canal = await interaction.guild.channels.fetch(destino.id);
+                if (!canal?.isTextBased() || typeof canal.send !== 'function') {
+                    throw new Error('O ID configurado não corresponde a um canal que aceita mensagens.');
+                }
+
+                const permissoes = canal.permissionsFor(interaction.client.user);
+                if (!permissoes?.has([
+                    PermissionFlagsBits.ViewChannel,
+                    PermissionFlagsBits.SendMessages,
+                    PermissionFlagsBits.AttachFiles
+                ])) {
+                    throw new Error('O bot precisa de Ver Canal, Enviar Mensagens e Anexar Ficheiros.');
+                }
+
+                canaisValidos.push({ ...destino, canal });
+            } catch (error) {
+                console.error(`Não foi possível preparar o canal de ${destino.nome} (${destino.id}):`, error);
+                resultados.push({ ...destino, erro: true });
+            }
+        }
+
+        const envios = await Promise.all(canaisValidos.map(async destino => {
+            try {
+                await destino.canal.send(criarMensagemPainelLoja(destino.produto));
+                return { ...destino, sucesso: true };
+            } catch (error) {
+                console.error(`Não foi possível publicar o painel de ${destino.nome} em ${destino.id}:`, error);
+                return { ...destino, erro: true };
+            }
+        }));
+        resultados.push(...envios);
+
+        const resposta = resultados.map(resultado => resultado.sucesso
+            ? `✅ ${resultado.nome}: enviado em <#${resultado.id}>`
+            : `${EMOJI_ERRADO} ${resultado.nome}: falha ao publicar em <#${resultado.id}>; verifica as permissões e o terminal.`
+        );
+        await interaction.editReply({ content: resposta.join('\n') });
         return;
     }
 });
