@@ -46,6 +46,8 @@ const EMOJI_ERRADO = '<:X_:1580173505796907148>';
 const EMOJI_PESQUISA = '<:Lupa:1580170774533374102>';
 const EMOJI_PASTA = '<:Pasta:1580170861619585085>';
 const EMOJI_QUESTAO = '<:Questo:1580170833580654644>';
+const EMOJI_PARCEIRA = '<:Parceria:1580170963138641920>';
+const EMOJI_FERRAMENTAS = '<:Ferramentas:1580170749031751840>';
 
 const GIF_PAINEL = 'https://cdn.discordapp.com/attachments/1560786047456120832/1581083722692952144/clean_girl_makeup_banner_recortado.gif?ex=6b1dd276&is=6b1c80f6&hm=f17914ddd84681ee067c18cf5b90a2ba4ec7b8b840d71700dbe3a18614768cbb&animated=true';
 const GIF_BANNER_BOT = path.join(__dirname, 'clean_girl_makeup_banner_recortado.gif');
@@ -771,8 +773,8 @@ client.on('interactionCreate', async interaction => {
             .setPlaceholder('Selecione a categoria de atendimento:')
             .addOptions(
                 new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento').setEmoji(EMOJI_TICKET),
-                new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte').setEmoji('🛠️'),
-                new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria').setEmoji('🤝')
+                new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte').setEmoji(EMOJI_FERRAMENTAS),
+                new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria').setEmoji(EMOJI_PARCEIRA)
             );
         const container = new ContainerBuilder().setAccentColor(0xFFFFFF)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
