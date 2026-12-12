@@ -19,6 +19,7 @@ const { createCanvas } = require('@napi-rs/canvas');
 const config = {
     canalBan: "1566206192823312404",
     categoriaSuporte: "1568308808424489112",
+    canalPainelTicket: "1568304762653380711",
     canalContadorVoz: "1567307867466498164",
     canalLogsBan: "1578648674685161482",
     canalLogsSaida: "1568353700068597770",
@@ -788,21 +789,38 @@ client.on('interactionCreate', async interaction => {
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(
                 `# ${EMOJI_TICKET} CENTRAL DE ATENDIMENTO\nBem-vindo à central de suporte da **${interaction.guild.name}**. Selecione uma das opções abaixo para iniciar o atendimento com a nossa equipa.\n\n` +
                 `### ${EMOJI_INFORMACAO} INFORMAÇÕES IMPORTANTES\n` +
-                `> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.`
+                `> Não abra tickets sem necessidade.\n> Evite marcações excessivas.\n> Explique a sua solicitação com clareza.\n> Aguarde até que a equipa assuma o atendimento.
+
+Canal para abrir tickets: <#${config.canalPainelTicket}>`
             ))
             .addSeparatorComponents(new SeparatorBuilder())
             .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')))
             .addSeparatorComponents(new SeparatorBuilder())
             .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
         try {
-            await interaction.channel.send({
+            const canalTickets = await interaction.guild.channels.fetch(config.canalPainelTicket);
+            if (!canalTickets?.isTextBased() || typeof canalTickets.send !== 'function') {
+                throw new Error('O ID configurado não corresponde a um canal de texto.');
+            }
+
+            const permissoes = canalTickets.permissionsFor(interaction.client.user);
+            if (!permissoes?.has([
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.SendMessages,
+                PermissionFlagsBits.AttachFiles
+            ])) {
+                throw new Error('Faltam permissões para publicar o painel em #ticket.');
+            }
+
+            await canalTickets.send({
                 files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }],
                 components: [container],
                 flags: MessageFlags.IsComponentsV2
             });
-            await interaction.editReply({ content: '✅ Painel de tickets enviado.' });
-        } catch {
-            await interaction.editReply({ content: `${EMOJI_ERRADO} Erro ao enviar o painel. Verifica permissões.` });
+            await interaction.editReply({ content: `✅ Painel de tickets enviado em <#${config.canalPainelTicket}>.` });
+        } catch (error) {
+            console.error(`Não foi possível publicar o painel de tickets em ${config.canalPainelTicket}:`, error);
+            await interaction.editReply({ content: `${EMOJI_ERRADO} Erro ao enviar o painel em <#${config.canalPainelTicket}>. Verifica as permissões e os logs.` });
         }
         return;
     }
