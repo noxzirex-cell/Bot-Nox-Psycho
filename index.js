@@ -471,9 +471,7 @@ client.on('interactionCreate', async interaction => {
                 `${EMOJI_QUESTAO} **Assunto do Ticket**\n\`${assuntoTicket}\``
             ))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addActionRowComponents(botoes)
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+            .addActionRowComponents(botoes);
 
         await canalTicket.send({
             components: [mensagemTicket],
@@ -748,9 +746,7 @@ client.on('interactionCreate', async interaction => {
             .addSeparatorComponents(new SeparatorBuilder())
             .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://ticket-banner.png')))
             .addSeparatorComponents(new SeparatorBuilder())
-            .addActionRowComponents(new ActionRowBuilder().addComponents(menu))
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(GIF_PAINEL)));
+            .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
         try {
             await interaction.channel.send({
                 files: [{ attachment: criarBannerTicket(), name: 'ticket-banner.png' }],
