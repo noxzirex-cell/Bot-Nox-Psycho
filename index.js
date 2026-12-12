@@ -17,7 +17,6 @@ const { createCanvas } = require('@napi-rs/canvas');
 // ==========================================
 const config = {
     canalBan: "1566206192823312404",
-    categoriaVendas: "1568308808424489112",
     categoriaSuporte: "1568308808424489112",
     canalContadorVoz: "1567307867466498164",
     canalLogsBan: "1578648674685161482",
@@ -50,6 +49,8 @@ const EMOJI_QUESTAO = '<:Questo:1580170833580654644>';
 
 const GIF_PAINEL = 'https://cdn.discordapp.com/attachments/1560786047456120832/1581083722692952144/clean_girl_makeup_banner_recortado.gif?ex=6b1dd276&is=6b1c80f6&hm=f17914ddd84681ee067c18cf5b90a2ba4ec7b8b840d71700dbe3a18614768cbb&animated=true';
 const GIF_BANNER_BOT = path.join(__dirname, 'clean_girl_makeup_banner_recortado.gif');
+const IMAGEM_OTIMIZACAO = 'attachment://thumbnail_nox_psycho_final.png';
+const IMAGEM_MIRA = 'attachment://nox-crosshair.png';
 
 function criarEmbedRegisto(guild, user, titulo, descricao, cor = COR_INVISIVEL, data = new Date()) {
     const embed = new EmbedBuilder()
@@ -211,7 +212,7 @@ const commands = [
     new SlashCommandBuilder().setName('redes').setDescription('Mostra as redes sociais.'),
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
-    new SlashCommandBuilder().setName('loja').setDescription('Mostra a loja de mira fixa.'),
+    new SlashCommandBuilder().setName('loja').setDescription('Mostra os painéis de produtos.'),
     new SlashCommandBuilder().setName('avaliar').setDescription('Envia o painel para avaliar o servidor.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
@@ -416,7 +417,6 @@ client.on('interactionCreate', async interaction => {
     if (interaction.isModalSubmit() && interaction.customId.startsWith('ticket_subject:')) {
         const tipos = {
             atendimento: { nome: 'Atendimento', categoria: config.categoriaSuporte },
-            compra: { nome: 'Realizar Compra', categoria: config.categoriaVendas },
             suporte: { nome: 'Suporte', categoria: config.categoriaSuporte },
             parceria: { nome: 'Parceria', categoria: config.categoriaSuporte }
         };
@@ -736,7 +736,6 @@ client.on('interactionCreate', async interaction => {
             .setPlaceholder('Selecione a categoria de atendimento:')
             .addOptions(
                 new StringSelectMenuOptionBuilder().setLabel('Atendimento').setDescription('Atendimento, ajuda e dúvidas.').setValue('atendimento').setEmoji(EMOJI_TICKET),
-                new StringSelectMenuOptionBuilder().setLabel('Realizar Compra').setDescription('Comprar produtos ou serviços.').setValue('compra').setEmoji(EMOJI_CARRINHO),
                 new StringSelectMenuOptionBuilder().setLabel('Suporte').setDescription('Suporte e pós-compra.').setValue('suporte').setEmoji('🛠️'),
                 new StringSelectMenuOptionBuilder().setLabel('Parceria').setDescription('Solicitar ou fechar parcerias.').setValue('parceria').setEmoji('🤝')
             );
@@ -909,15 +908,34 @@ client.on('interactionCreate', async interaction => {
     }
 
     if (interaction.commandName === 'loja') {
-        const container = new ContainerBuilder()
+        const painelOtimizacao = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# Nox Crosshair\nA tua mira, o teu estilo.\n\n**Adquira seu aim abaixo** ⬇️`))
-            .addActionRowComponents(
-                new ActionRowBuilder().addComponents(
-                    new ButtonBuilder().setCustomId('comprar_mira').setLabel('Comprar').setEmoji(EMOJI_CARRINHO).setStyle(ButtonStyle.Success)
-                )
-            );
-        await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `# ${EMOJI_CARRINHO} PACK DE OTIMIZAÇÃO WINDOWS\n` +
+                `Adquire o pack de otimização para Windows 10/11, pensado para ajustar o PC a jogos como FiveM, Valorant e CS. Fala com a equipa para saber exatamente o que está incluído.\n\n` +
+                `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **5 €**\n🇧🇷 Brasil: **R$29,90**\n\n` +
+                `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+            ))
+            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_OTIMIZACAO)));
+
+        const painelMira = new ContainerBuilder()
+            .setAccentColor(COR_INVISIVEL)
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                `# ${EMOJI_CARRINHO} NOX CROSSHAIR — MIRA FIXA\n` +
+                `Adquire a Nox Crosshair e personaliza a tua mira para jogar ao teu estilo.\n\n` +
+                `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **3 €**\n🇧🇷 Brasil: **R$17,90**\n\n` +
+                `${EMOJI_QUESTAO} Para comprar ou tirar dúvidas, abre um ticket de atendimento.`
+            ))
+            .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
+
+        await interaction.reply({
+            files: [
+                { attachment: path.join(__dirname, 'thumbnail_nox_psycho_final.png'), name: 'thumbnail_nox_psycho_final.png' },
+                { attachment: path.join(__dirname, 'nox-crosshair.png'), name: 'nox-crosshair.png' }
+            ],
+            components: [painelOtimizacao, painelMira],
+            flags: MessageFlags.IsComponentsV2
+        });
         return;
     }
 });
