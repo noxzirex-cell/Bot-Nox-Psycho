@@ -33,6 +33,18 @@ const config = {
     cargoVerificado: "1560785907509108787"
 };
 
+const XP_RANKS = [
+    { name: 'Aprendiz I', threshold: 500, roleId: '1561471681904508999' },
+    { name: 'Aprendiz II', threshold: 2500, roleId: '1561471651303002122' },
+    { name: 'Aprendiz III', threshold: 5500, roleId: '1561471612111560714' },
+    { name: 'Mestre I', threshold: 10000, roleId: '1561471574257701035' },
+    { name: 'Mestre II', threshold: 20000, roleId: '1561471537591091250' },
+    { name: 'Mestre III', threshold: 40000, roleId: '1561471421257879572' },
+    { name: 'Veterano I', threshold: 60000, roleId: '1561471416996462834' },
+    { name: 'Veterano II', threshold: 85000, roleId: '1561471352995848305' },
+    { name: 'Veterano III', threshold: 125000, roleId: '1561471233688735824' }
+];
+
 const COR_INVISIVEL = 0x2B2D31;
 const COR_ERRO = 0xED4245;
 
@@ -236,6 +248,57 @@ const CAPTCHA_TTL_MS = 10 * 60 * 1000;
 const captchaDB = new Map();
 const spamMap = new Map();
 const xpDB = new Map();
+const XP_FILE = path.join(__dirname, 'xp.json');
+
+try {
+    if (fs.existsSync(XP_FILE)) {
+        const savedXp = JSON.parse(fs.readFileSync(XP_FILE, 'utf8'));
+        for (const [key, value] of Object.entries(savedXp)) {
+            if (Number.isSafeInteger(value) && value >= 0) xpDB.set(key, value);
+        }
+    }
+} catch (error) {
+    console.error('❌ Erro ao carregar os dados de XP:', error);
+}
+
+function xpKey(guildId, userId) {
+    return `${guildId}:${userId}`;
+}
+
+function persistXp() {
+    try {
+        fs.writeFileSync(XP_FILE, JSON.stringify(Object.fromEntries(xpDB), null, 2));
+    } catch (error) {
+        console.error('❌ Erro ao guardar os dados de XP:', error);
+    }
+}
+
+function getCurrentRank(xp) {
+    return [...XP_RANKS].reverse().find(rank => xp >= rank.threshold) || null;
+}
+
+function getNextRank(xp) {
+    return XP_RANKS.find(rank => xp < rank.threshold) || null;
+}
+
+async function awardXp(member, amount) {
+    const key = xpKey(member.guild.id, member.id);
+    const totalXp = (xpDB.get(key) || 0) + amount;
+    xpDB.set(key, totalXp);
+    persistXp();
+
+    const rolesToAdd = XP_RANKS
+        .filter(rank => totalXp >= rank.threshold && !member.roles.cache.has(rank.roleId))
+        .map(rank => rank.roleId);
+
+    if (rolesToAdd.length > 0) {
+        try {
+            await member.roles.add(rolesToAdd, 'Cargo de nível de XP alcançado.');
+        } catch (error) {
+            console.error(`❌ Erro ao atribuir cargos de XP a ${member.user.tag}:`, error);
+        }
+    }
+}
 
 const client = new Client({
     intents: [
@@ -251,7 +314,13 @@ const client = new Client({
 
 const commands = [
     new SlashCommandBuilder().setName('regras').setDescription('Mostra as regras do servidor.'),
-    new SlashCommandBuilder().setName('xp').setDescription('Mostra o seu XP atual.'),
+    new SlashCommandBuilder().setName('xp').setDescription('Consulta o seu XP e os níveis.')
+        .addSubcommand(subcommand => subcommand
+            .setName('ver')
+            .setDescription('Mostra o seu XP atual.'))
+        .addSubcommand(subcommand => subcommand
+            .setName('niveis')
+            .setDescription('Mostra os níveis e XP necessários.')),
     new SlashCommandBuilder().setName('redes').setDescription('Mostra as redes sociais.'),
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
@@ -395,8 +464,50 @@ client.on('messageCreate', async message => {
     }
     spamMap.set(userId, userData);
 
-    xpDB.set(userId, (xpDB.get(userId) || 0) + 10);
+    try {
+        const member = message.member || await message.guild.members.fetch(userId);
+        await awardXp(member, 10);
+    } catch (error) {
+        console.error(`❌ Erro ao atribuir XP de mensagem a ${userId}:`, error);
+    }
 });
+
+let awardingVoiceXp = false;
+setInterval(async () => {
+    if (awardingVoiceXp) return;
+    awardingVoiceXp = true;
+
+    try {
+        for (const guild of client.guilds.cache.values()) {
+            for (const voiceState of guild.voiceStates.cache.values()) {
+                const member = voiceState.member;
+                const channel = voiceState.channel;
+                if (
+                    !member ||
+                    member.user.bot ||
+                    !channel?.isVoiceBased() ||
+                    voiceState.selfMute ||
+                    voiceState.serverMute ||
+                    voiceState.selfDeaf ||
+                    voiceState.serverDeaf ||
+                    channel.members.filter(channelMember => !channelMember.user.bot).size < 2
+                ) {
+                    continue;
+                }
+
+                try {
+                    await awardXp(member, 20);
+                } catch (error) {
+                    console.error(`❌ Erro ao atribuir XP de voz a ${member.id}:`, error);
+                }
+            }
+        }
+    } catch (error) {
+        console.error('❌ Erro ao verificar XP de voz:', error);
+    } finally {
+        awardingVoiceXp = false;
+    }
+}, 30_000);
 
 // ==========================================
 // INTERAÇÕES
@@ -912,6 +1023,34 @@ Canal para abrir tickets: <#${config.canalPainelTicket}>`
     }
 
     if (interaction.commandName === 'xp') {
+        const subcommand = interaction.options.getSubcommand();
+        if (subcommand === 'ver') {
+            if (!interaction.guild) {
+                await interaction.reply({ content: 'Este comando só pode ser usado num servidor.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+
+            const xp = xpDB.get(xpKey(interaction.guild.id, interaction.user.id)) || 0;
+            const currentRank = getCurrentRank(xp);
+            const nextRank = getNextRank(xp);
+            const progress = nextRank
+                ? `Faltam **${(nextRank.threshold - xp).toLocaleString('pt-PT')} XP** para **${nextRank.name}**.`
+                : 'Já alcançaste o nível máximo!';
+            const container = new ContainerBuilder()
+                .setAccentColor(COR_INVISIVEL)
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+                    `# ✨ O teu XP\n` +
+                    `**XP total:** ${xp.toLocaleString('pt-PT')}\n` +
+                    `**Nível atual:** ${currentRank?.name || 'Sem nível'}\n\n` +
+                    progress
+                ));
+            await interaction.reply({
+                components: [container],
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+            });
+            return;
+        }
+
         const container = new ContainerBuilder()
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ✨ Níveis`))
