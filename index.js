@@ -392,6 +392,297 @@ function criarMensagemSensi() {
     return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
+const SENSI_ALVOS = [
+    { nome: 'CS2', edpi: 800 },
+    { nome: 'Valorant', edpi: 280 },
+    { nome: 'Fortnite', edpi: 120 },
+    { nome: 'Apex Legends', edpi: 1200 },
+    { nome: 'FiveM (GTA V)', fixa: 5.0 },
+];
+const SENSI_CACHE = new Map();
+const SENSI_CACHE_TTL = 30 * 60 * 1000;
+const MC_LINKS = { ts: 0, links: [] };
+const PESQUISA_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+};
+const SENSOR_INVALIDO = /^(the|a|an|top|best|new|gaming|this|same|great|high|its|optical|laser|flawless|perfect|pixart)$/i;
+
+function limparNomeRato(nome) {
+    return String(nome).replace(/[*_`~|>#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+function normalizarTexto(texto) {
+    return String(texto).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function textoDeHtml(html) {
+    return String(html)
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&#x27;|&#39;|&apos;/gi, "'")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+        .replace(/&amp;/gi, '&')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function numeroInteiro(txt) {
+    return parseInt(String(txt).replace(/[^\d]/g, ''), 10);
+}
+
+async function buscarHtml(url, tempo = 8000) {
+    try {
+        const res = await fetch(url, { headers: PESQUISA_HEADERS, redirect: 'follow', signal: AbortSignal.timeout(tempo) });
+        if (!res.ok) return '';
+        return await res.text();
+    } catch {
+        return '';
+    }
+}
+
+async function specsMousespecs(nome) {
+    const slug = normalizarTexto(nome).replace(/ /g, '-');
+    if (!slug) return null;
+    const dados = await buscarHtml('https://mousespecs.org/wp-json/wp/v2/search?search=' + encodeURIComponent(nome) + '&per_page=20');
+    if (!dados) return null;
+    let itens;
+    try { itens = JSON.parse(dados); } catch { return null; }
+    if (!Array.isArray(itens)) return null;
+    const url = `https://mousespecs.org/${slug}/`;
+    if (!itens.some(it => it && typeof it.url === 'string' && it.url.toLowerCase() === url)) return null;
+    const pagina = await buscarHtml(url);
+    if (!pagina) return null;
+    const t = textoDeHtml(pagina);
+    const sensorM = t.match(/Sensor Model\s+(.+?)\s+(?:Perfect Sensor|Resolution|Max Resolution|Min Resolution|Maximum|Max Tracking|Polling)/i);
+    const dpiM = t.match(/Max Resolution \(CPI\/DPI\)\s+(\d[\d.,]*)/i) || t.match(/Resolution \(CPI\/DPI\)\s+\d[\d.,]*\s*-\s*(\d[\d.,]*)/i);
+    const hzM = t.match(/Polling Rate\s+(\d[\d.,]*)\s*Hz/i);
+    let sensor = sensorM ? sensorM[1].trim() : null;
+    if (sensor && (/^[-–—]+$/.test(sensor) || /not published/i.test(sensor))) sensor = null;
+    return {
+        sensor,
+        maxDpi: dpiM ? numeroInteiro(dpiM[1]) : null,
+        polling: hzM ? numeroInteiro(hzM[1]) : null,
+    };
+}
+
+async function linksMousecompare() {
+    if (MC_LINKS.links.length && Date.now() - MC_LINKS.ts < 24 * 60 * 60 * 1000) return MC_LINKS.links;
+    const home = await buscarHtml('https://mousecompare.com/', 12000);
+    const links = [...new Set([...home.matchAll(/\/mouse\/[a-z0-9-]+\/[a-z0-9-]+\//gi)].map(m => m[0].toLowerCase()))];
+    if (links.length) {
+        MC_LINKS.ts = Date.now();
+        MC_LINKS.links = links;
+    }
+    return links;
+}
+
+async function specsMousecompare(nome) {
+    const links = await linksMousecompare();
+    if (!links.length) return null;
+    const toks = [...new Set(normalizarTexto(nome).split(' ').filter(t => t.length >= 2))];
+    if (!toks.length) return null;
+    let melhor = null;
+    let melhorExtras = 99;
+    let melhorLen = Infinity;
+    for (const link of links) {
+        const partes = link.split('/').filter(Boolean);
+        if (partes.length < 3) continue;
+        const modelo = partes.slice(2).join(' ').split(/[^a-z0-9]+/).filter(Boolean);
+        const todos = new Set([...partes[1].split(/[^a-z0-9]+/), ...modelo]);
+        if (!toks.every(t => todos.has(t))) continue;
+        const extras = modelo.filter(t => !toks.includes(t)).length;
+        if (extras > 1) continue;
+        if (extras < melhorExtras || (extras === melhorExtras && link.length < melhorLen)) {
+            melhor = link;
+            melhorExtras = extras;
+            melhorLen = link.length;
+        }
+    }
+    if (!melhor) return null;
+    const pagina = await buscarHtml('https://mousecompare.com' + melhor, 10000);
+    if (!pagina) return null;
+    const cab = textoDeHtml(pagina).slice(0, 700);
+    const sensorM = cab.match(/Sensor\s+(.+?)\s+(?:Accel|IPS|Max DPI|Connection)/i);
+    const dpiM = cab.match(/Max DPI\s+(\d[\d.,]*)/i);
+    const hzM = cab.match(/Polling rate\s+(?:up to\s+)?(\d[\d.,]*)(?:\s*-\s*(\d[\d.,]*))?\s*Hz/i);
+    let sensor = sensorM ? sensorM[1].replace(/\s*(optical\s+)?sensor$/i, '').trim() : null;
+    if (sensor && (/^[-–—]/.test(sensor) || /not published/i.test(sensor))) sensor = null;
+    const valoresHz = hzM ? [hzM[1], hzM[2]].filter(Boolean).map(numeroInteiro).filter(v => v >= 125 && v <= 8000) : [];
+    return {
+        sensor,
+        maxDpi: dpiM ? numeroInteiro(dpiM[1]) : null,
+        polling: valoresHz.length ? Math.max(...valoresHz) : null,
+    };
+}
+
+function extrairArtigosSearx(html) {
+    const saida = [];
+    for (const parte of html.split(/<article[^>]*class="[^"]*result[^"]*"[^>]*>/i).slice(1)) {
+        const bloco = parte.split(/<\/article>/i)[0];
+        const tm = bloco.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+        const sm = bloco.match(/<p[^>]*class="[^"]*snippet[^"]*"[^>]*>([\s\S]*?)<\/p>/i);
+        const titulo = tm ? textoDeHtml(tm[1]) : '';
+        const snippet = sm ? textoDeHtml(sm[1]) : '';
+        if (titulo || snippet) saida.push({ titulo, snippet });
+    }
+    return saida;
+}
+
+function extrairArtigosBing(html) {
+    const saida = [];
+    for (const parte of html.split(/<li class="b_algo"/i).slice(1)) {
+        const bloco = parte.split(/<\/li>/i)[0];
+        const tm = bloco.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+        const titulo = tm ? textoDeHtml(tm[1]) : '';
+        const resto = tm ? bloco.slice(bloco.indexOf(tm[0]) + tm[0].length) : bloco;
+        const snippet = textoDeHtml(resto).slice(0, 500);
+        if (titulo || snippet) saida.push({ titulo, snippet });
+    }
+    return saida;
+}
+
+function specsPorVotacao(textos) {
+    const votosS = new Map();
+    const votosD = new Map();
+    const votosH = new Map();
+    const somar = (mapa, chave) => {
+        if (chave !== null && chave !== undefined && chave !== '') mapa.set(chave, (mapa.get(chave) || 0) + 1);
+    };
+    for (const texto of textos) {
+        const paw = texto.match(/\b(?:paw|pmw)\s?-?\s?\d{4}\b/i);
+        if (paw) {
+            somar(votosS, paw[0].replace(/[\s-]/g, '').toUpperCase());
+        } else {
+            const m = texto.match(/(?:uses|with)\s+(?:an?\s+)?([A-Z][A-Za-z0-9+ -]{1,26}?)\s+(?:optical\s+)?sensor/i);
+            if (m) {
+                const s = m[1].replace(/\s*(optical)?$/i, '').trim();
+                if (!SENSOR_INVALIDO.test(s)) somar(votosS, s);
+            }
+        }
+        const dpis = [...new Set(
+            [...texto.matchAll(/(\d[\d.,]{2,6})\s*dpi/gi)]
+                .map(m => numeroInteiro(m[1]))
+                .filter(n => n >= 200 && n <= 64000)
+        )];
+        if (dpis.length) somar(votosD, Math.max(...dpis));
+        for (const m of texto.matchAll(/(\d[\d,.]*)\s*hz/gi)) {
+            const v = numeroInteiro(m[1]);
+            if (v >= 125 && v <= 8000) {
+                somar(votosH, v);
+                break;
+            }
+        }
+    }
+    const vencedor = mapa => {
+        let melhor = null;
+        let n = 0;
+        for (const [k, c] of mapa) {
+            if (c > n) { melhor = k; n = c; }
+        }
+        return melhor;
+    };
+    return { sensor: vencedor(votosS), maxDpi: vencedor(votosD), polling: vencedor(votosH) };
+}
+
+function specsDosArtigos(artigos, nome) {
+    const frase = normalizarTexto(nome);
+    if (!frase || !artigos.length) return null;
+    const relevantes = artigos.filter(a => {
+        const texto = ' ' + normalizarTexto(`${a.titulo} ${a.snippet}`) + ' ';
+        return texto.includes(' ' + frase + ' ');
+    });
+    if (!relevantes.length) return null;
+    return specsPorVotacao(relevantes.map(a => `${a.titulo} ${a.snippet}`));
+}
+
+async function specsBuscaWeb(nome) {
+    const query = `${nome} mouse dpi sensor polling rate`;
+    const searx = await buscarHtml('https://searxng.world/search?q=' + encodeURIComponent(query), 10000);
+    if (searx) {
+        const r = specsDosArtigos(extrairArtigosSearx(searx), nome);
+        if (r && (r.sensor || r.maxDpi || r.polling)) return r;
+    }
+    const bing = await buscarHtml('https://www.bing.com/search?q=' + encodeURIComponent(query) + '&mkt=en-US&setlang=en&cc=US', 10000);
+    if (bing) {
+        const r = specsDosArtigos(extrairArtigosBing(bing), nome);
+        if (r && (r.sensor || r.maxDpi || r.polling)) return r;
+    }
+    return null;
+}
+
+function juntarSpecs(...fontes) {
+    const final = { sensor: null, maxDpi: null, polling: null };
+    for (const fonte of fontes) {
+        if (!fonte) continue;
+        if (!final.sensor && fonte.sensor) final.sensor = fonte.sensor;
+        if (!final.maxDpi && fonte.maxDpi) final.maxDpi = fonte.maxDpi;
+        if (!final.polling && fonte.polling) final.polling = fonte.polling;
+    }
+    return final;
+}
+
+function criarPainelSensiRato(nome, specs) {
+    const dpiRec = specs.maxDpi ? (specs.maxDpi >= 800 ? 800 : specs.maxDpi) : 800;
+    const linhasSpecs = [];
+    if (specs.sensor) linhasSpecs.push(`${EMOJI_PESQUISA} **Sensor:** ${specs.sensor}`);
+    if (specs.maxDpi) linhasSpecs.push(`${EMOJI_PESQUISA} **DPI máximo:** ${specs.maxDpi}`);
+    if (specs.polling) linhasSpecs.push(`${EMOJI_PESQUISA} **Polling:** ${specs.polling} Hz`);
+    linhasSpecs.push(`${EMOJI_PESQUISA} **DPI recomendado:** ${dpiRec}`);
+
+    const linhasJogos = SENSI_ALVOS.map(alvo => {
+        if (alvo.fixa) return `**${alvo.nome}:** ${alvo.fixa.toFixed(1)}`;
+        const sens = (alvo.edpi / dpiRec).toFixed(2);
+        return `**${alvo.nome}:** ${sens} *(≈${alvo.edpi} eDPI)*`;
+    });
+
+    const achouAlgo = Boolean(specs.sensor || specs.maxDpi || specs.polling);
+    const intro = achouAlgo
+        ? `Pesquisei o **${nome}** e calculei a melhor sensi com base nas especificações encontradas:`
+        : `Não encontrei especificações do **${nome}** na pesquisa, por isso usei valores base de rato gaming (800 DPI):`;
+
+    const container = new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# 🎯 MELHOR SENSI — ${nome.toUpperCase()}\n` +
+            `${intro}\n\n` +
+            `${linhasSpecs.join('\n')}\n\n` +
+            `🎮 **Sensibilidades recomendadas:**\n` +
+            `${linhasJogos.join('\n')}\n\n` +
+            `-# Pesquisa na web em tempo real • escreve \`!sensi <nome do rato>\` para outro rato.`
+        ));
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
+async function criarMensagemSensiRato(nomeBruto) {
+    const nome = limparNomeRato(nomeBruto);
+    if (!nome) return criarMensagemSensi();
+    const chave = nome.toLowerCase();
+    const emCache = SENSI_CACHE.get(chave);
+    if (emCache && Date.now() - emCache.ts < SENSI_CACHE_TTL) {
+        return criarPainelSensiRato(nome, emCache.specs);
+    }
+    let specs = { sensor: null, maxDpi: null, polling: null };
+    try {
+        const dasBases = juntarSpecs(await specsMousespecs(nome), await specsMousecompare(nome));
+        specs = dasBases;
+        if (!specs.sensor && !specs.maxDpi && !specs.polling) {
+            specs = juntarSpecs(dasBases, await specsBuscaWeb(nome));
+        }
+        if (specs.sensor || specs.maxDpi || specs.polling) {
+            if (SENSI_CACHE.size >= 100) SENSI_CACHE.delete(SENSI_CACHE.keys().next().value);
+            SENSI_CACHE.set(chave, { ts: Date.now(), specs });
+        }
+    } catch (err) {
+        console.log('❌ Erro na pesquisa de sensi:', err);
+    }
+    return criarPainelSensiRato(nome, specs);
+}
+
 const SETUP_COMBOS = [
     { cpu: 'Ryzen 5 5600', board: 'B550M (AM4)', preco: 190 },
     { cpu: 'Ryzen 5 3600', board: 'B450M (AM4)', preco: 145 },
@@ -482,8 +773,16 @@ client.on('messageCreate', async message => {
     }
 
     const texto = message.content.trim().toLowerCase();
-    if (texto === '!sensi') {
-        await message.reply(criarMensagemSensi()).catch(() => {});
+    const pedidoSensi = message.content.trim().match(/^!sensi(?:\s+(.+))?$/i);
+    if (pedidoSensi) {
+        const rato = (pedidoSensi[1] || '').trim();
+        if (!rato) {
+            await message.reply(criarMensagemSensi()).catch(() => {});
+        } else {
+            message.channel.sendTyping().catch(() => {});
+            const payload = await criarMensagemSensiRato(rato);
+            await message.reply(payload).catch(() => {});
+        }
         return;
     }
     if (texto === '!setup') {
