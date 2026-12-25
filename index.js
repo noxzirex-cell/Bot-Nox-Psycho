@@ -358,6 +358,113 @@ client.on('guildBanAdd', async ban => {
 });
 
 // ==========================================
+// COMANDOS DE PREFIXO (!)
+// ==========================================
+const SENSI_JOGOS = [
+    { nome: 'CS2', min: 0.70, max: 3.20 },
+    { nome: 'Valorant', min: 0.18, max: 0.90 },
+    { nome: 'Fortnite', min: 0.05, max: 0.45 },
+    { nome: 'Apex Legends', min: 0.40, max: 2.20 },
+    { nome: 'FiveM (GTA V)', min: 1.50, max: 8.00 },
+];
+const SENSI_DPIS = [400, 800, 1600];
+
+function sortear(lista) {
+    return lista[Math.floor(Math.random() * lista.length)];
+}
+
+function criarMensagemSensi() {
+    const jogo = sortear(SENSI_JOGOS);
+    const dpi = sortear(SENSI_DPIS);
+    const sens = Number((Math.random() * (jogo.max - jogo.min) + jogo.min).toFixed(2));
+    const edpi = Math.round(dpi * sens);
+    const container = new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# 🎯 SENSI ALEATÓRIA\n` +
+            `Saiu uma sensi aleatória para **${jogo.nome}**:\n\n` +
+            `${EMOJI_INFORMACAO} **Jogo:** ${jogo.nome}\n` +
+            `${EMOJI_INFORMACAO} **DPI:** ${dpi}\n` +
+            `${EMOJI_INFORMACAO} **Sensibilidade:** ${sens}\n` +
+            `${EMOJI_INFORMACAO} **eDPI:** ${edpi}\n\n` +
+            `-# Escreve \`!sensi\` outra vez para sortear outra.`
+        ));
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
+const SETUP_COMBOS = [
+    { cpu: 'Ryzen 5 5600', board: 'B550M (AM4)', preco: 190 },
+    { cpu: 'Ryzen 5 3600', board: 'B450M (AM4)', preco: 145 },
+    { cpu: 'Ryzen 5 5500', board: 'A520M (AM4)', preco: 150 },
+    { cpu: 'Intel Core i5-10400F', board: 'H510M (LGA1200)', preco: 155 },
+    { cpu: 'Intel Core i3-12100F', board: 'H610M (LGA1700)', preco: 140 },
+    { cpu: 'Xeon E5-2680 v4', board: 'X99 (LGA2011-3)', preco: 120 },
+];
+const SETUP_GPUS = [
+    { nome: 'GTX 1060 6GB', preco: 85 },
+    { nome: 'RX 580 8GB', preco: 90 },
+    { nome: 'GTX 1650 Super 4GB', preco: 100 },
+    { nome: 'GTX 1660 Super 6GB', preco: 140 },
+    { nome: 'RTX 3050 8GB', preco: 150 },
+    { nome: 'RX 6600 8GB', preco: 160 },
+];
+const SETUP_RAMS = [
+    { nome: '16GB DDR4 2666MHz (2x8GB)', preco: 30 },
+    { nome: '16GB DDR4 3200MHz (2x8GB)', preco: 40 },
+    { nome: '32GB DDR4 3200MHz (2x16GB)', preco: 65 },
+];
+const SETUP_DISCOS = [
+    { nome: 'SSD 480GB SATA', preco: 30 },
+    { nome: 'SSD 512GB NVMe', preco: 35 },
+    { nome: 'SSD 1TB NVMe', preco: 55 },
+];
+const SETUP_FONTES = [
+    { nome: '500W 80 Plus Bronze', preco: 35 },
+    { nome: '600W 80 Plus White', preco: 40 },
+    { nome: '550W 80 Plus Bronze', preco: 45 },
+];
+const SETUP_CAIXAS = [
+    { nome: 'Caixa ATX usada', preco: 20 },
+    { nome: 'Caixa mATX simples', preco: 25 },
+    { nome: 'Caixa ATX com 3 ventoinhas', preco: 35 },
+];
+const SETUP_COOLERS = [
+    { nome: 'Cooler stock', preco: 0 },
+    { nome: 'Cooler torre 4 heatpipes', preco: 20 },
+];
+
+function criarMensagemSetup() {
+    const combo = sortear(SETUP_COMBOS);
+    const gpu = sortear(SETUP_GPUS);
+    const ram = sortear(SETUP_RAMS);
+    const disco = sortear(SETUP_DISCOS);
+    const fonte = sortear(SETUP_FONTES);
+    const caixa = sortear(SETUP_CAIXAS);
+    const cooler = sortear(SETUP_COOLERS);
+    const itens = [
+        [`CPU + Motherboard: ${combo.cpu} + ${combo.board}`, combo.preco],
+        [`Placa gráfica: ${gpu.nome}`, gpu.preco],
+        [`RAM: ${ram.nome}`, ram.preco],
+        [`Armazenamento: ${disco.nome}`, disco.preco],
+        [`Fonte: ${fonte.nome}`, fonte.preco],
+        [`Caixa: ${caixa.nome}`, caixa.preco],
+        [`Cooler: ${cooler.nome}`, cooler.preco],
+    ];
+    const total = itens.reduce((soma, [, preco]) => soma + preco, 0);
+    const linhas = itens.map(([nome, preco]) => `${EMOJI_INFORMACAO} **${nome}** — ${preco > 0 ? `${preco} €` : 'incluído'}`);
+    const container = new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# ${EMOJI_FERRAMENTAS} SETUP BARATA ALEATÓRIA\n` +
+            `Saiu uma configuração de PC barata e aleatória:\n\n` +
+            linhas.join('\n') + `\n\n` +
+            `${EMOJI_CARRINHO} **Total estimado:** **${total} €**\n` +
+            `-# Preços aproximados do mercado usado/entrada em Portugal. Escreve \`!setup\` outra vez para sortear outro PC.`
+        ));
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
+// ==========================================
 // MENSAGENS
 // ==========================================
 client.on('messageCreate', async message => {
@@ -371,6 +478,16 @@ client.on('messageCreate', async message => {
                 await message.delete().catch(() => {});
             }
         } catch (err) { console.log('❌ Erro ao banir:', err); }
+        return;
+    }
+
+    const texto = message.content.trim().toLowerCase();
+    if (texto === '!sensi') {
+        await message.reply(criarMensagemSensi()).catch(() => {});
+        return;
+    }
+    if (texto === '!setup') {
+        await message.reply(criarMensagemSetup()).catch(() => {});
         return;
     }
 
