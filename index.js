@@ -57,6 +57,7 @@ const GIF_PAINEL = 'https://cdn.discordapp.com/attachments/1560786047456120832/1
 const GIF_BANNER_BOT = path.join(__dirname, 'clean_girl_makeup_banner_recortado.gif');
 const IMAGEM_OTIMIZACAO = 'attachment://thumbnail_nox_psycho_final.png';
 const IMAGEM_MIRA = 'attachment://nox-crosshair.png';
+const IMAGEM_PRECISIONFIX = 'attachment://precisionfix.jpg';
 
 function criarEmbedRegisto(guild, user, titulo, descricao, cor = COR_INVISIVEL, data = new Date()) {
     const embed = new EmbedBuilder()
@@ -96,6 +97,18 @@ function criarPainelMira() {
             `Abra um ticket em <#${config.canalPainelTicket}> e aproveite enquanto a promoção está disponível.`
         ))
         .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_MIRA)));
+}
+
+function criarPainelPrecisionfix() {
+    return new ContainerBuilder()
+        .setAccentColor(COR_INVISIVEL)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+            `# ${EMOJI_CARRINHO} PRECISIONFIX — SENSIBILIDADE & ACELERAÇÃO\n` +
+            `Adquire o Precisionfix e ajusta a sensibilidade e a aceleração do rato ao teu estilo, com perfis por jogo como CS2, FiveM, Fortnite, Free Fire e Valorant.\n\n` +
+            `${EMOJI_INFORMACAO} **Preço**\n🇵🇹 Portugal: **5 €**\n🇧🇷 Brasil: **R$29,90**\n\n` +
+            `Abra um ticket em <#${config.canalPainelTicket}> e aproveite enquanto a promoção está disponível.`
+        ))
+        .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(IMAGEM_PRECISIONFIX)));
 }
 
 function criarMensagemPainelLoja(produto) {
@@ -253,6 +266,8 @@ const commands = [
     new SlashCommandBuilder().setName('live').setDescription('Avisa que a live começou.'),
     new SlashCommandBuilder().setName('video').setDescription('Avisa que um novo vídeo saiu.'),
     new SlashCommandBuilder().setName('loja').setDescription('Publica os painéis nos canais da loja.')
+        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+    new SlashCommandBuilder().setName('precisionfix').setDescription('Publica o painel de venda do Precisionfix neste canal.')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     new SlashCommandBuilder().setName('avaliar').setDescription('Envia o painel para avaliar o servidor.'),
     new SlashCommandBuilder().setName('painel-ticket').setDescription('Cria o painel de tickets.')
@@ -934,6 +949,24 @@ Canal para abrir tickets: <#${config.canalPainelTicket}>`
             .setAccentColor(COR_INVISIVEL)
             .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# Vídeo novo acabou de sair 🎬\nQuem puder ir dar uma força 🙌\nPassa por lá, deixa o teu gosto e diz o que achaste!\n\n**Novo conteúdo**\n[Ver vídeo no TikTok](https://www.tiktok.com/@noxdu7)`));
         await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+        return;
+    }
+
+    if (interaction.commandName === 'precisionfix') {
+        try {
+            await interaction.reply(criarMensagemPainelLoja({
+                imagem: 'precisionfix.jpg',
+                criarPainel: criarPainelPrecisionfix
+            }));
+        } catch (error) {
+            console.error('Não foi possível publicar o painel Precisionfix:', error);
+            const content = `${EMOJI_ERRADO} Não foi possível publicar o painel Precisionfix.`;
+            if (interaction.replied || interaction.deferred) {
+                await interaction.editReply({ content }).catch(() => {});
+            } else {
+                await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+            }
+        }
         return;
     }
 
